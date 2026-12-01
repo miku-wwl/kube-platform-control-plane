@@ -137,12 +137,29 @@ jobs:
             --entrypoint /bin/sh "$LOCAL_IMAGE" -ec '
               cd /workspace
               cp /fixture/main.tf /fixture/variables.tf /fixture/.terraform.lock.hcl .
-              terraform version -json | grep -Fq "\"terraform_version\": \"1.14.0\""
+              terraform version -json | grep -Fq "\"terraform_version\": \"1.17.2\""
               terraform init -backend=false -input=false -lockfile=readonly -no-color
-              test -L .terraform/providers/registry.terraform.io/hashicorp/aws/5.100.0/linux_amd64
+              test -L .terraform/providers/registry.terraform.io/hashicorp/aws/6.74.0/linux_amd64
               terraform validate -no-color
               cmp .terraform.lock.hcl /fixture/.terraform.lock.hcl
             '
+
+      - name: Reject a saved plan from the historical Terraform version
+        if: matrix.component == 'runner'
+        run: |
+          work=$(mktemp -d)
+          echo 'resource "terraform_data" "legacy" { input = "version fence" }' > "$work/main.tf"
+          old=hashicorp/terraform:1.14.0@sha256:ba2c4be6f0c83ddbb15db29587a17fb6750c92e6ec9ea36a03ef21589595e65e
+          docker run --rm --network none -v "$work:/workspace" -w /workspace \
+            --entrypoint /bin/sh "$old" -ec 'terraform init -backend=false -input=false -no-color; terraform plan -out=legacy.plan -no-color'
+          if docker run --rm --network none -v "$work:/workspace" -w /workspace \
+            --entrypoint terraform "$LOCAL_IMAGE" apply -input=false -no-color legacy.plan > "$work/result" 2>&1; then
+            echo "::error::Terraform applied a legacy saved plan"
+            exit 1
+          fi
+          cat "$work/result"
+          grep -Eiq 'plan file.*(version|created)|different version' "$work/result"
+          test ! -e "$work/terraform.tfstate"
 
       - name: Scan the candidate image for vulnerabilities
         id: scan

@@ -9,7 +9,7 @@
   "exporterLinuxAMD64Image": "quay.io/oliver006/redis_exporter@sha256:109cf0bd221adb45ab9b8538903a05f6cc3f5f5e15212638fae19b937ebd0b66",
   "patch": "readiness.patch",
   "patchSHA256": "887b146fd98369b4c2171f500ae927ff52fd6590d92790d7a53dceb72eb14782",
-  "dependencyPatchSHA256": "e72e15661924effe971186d36bd3e895aa18e540633d77084dd1322592079a6b",
+  "dependencyPatchSHA256": "000d2923562789c9387480594a2b746acdd2cc92e22f364d187200f6fa9b1c40",
   "bundleSHA256": "0d3ba23afde5d781271414e49a0044c5687fb0179510855083d0baecd67c2b69",
   "kustomizeVersion": "5.8.1",
   "statusCondition": "KPCPReady"

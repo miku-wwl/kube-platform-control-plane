@@ -1,4 +1,5 @@
 # Unified patch context lines start with a space, including blank lines and tabs.
 config/halter/readiness.patch -text whitespace=-blank-at-eol,-space-before-tab,cr-at-eol
 config/halter/upstream.yaml text eol=lf
+config/terraform/LICENSE-upstream -text whitespace=-blank-at-eol,cr-at-eol
 config/halter/security-dependencies.patch -text whitespace=-blank-at-eol,-space-before-tab,cr-at-eol

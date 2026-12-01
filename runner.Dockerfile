@@ -1,4 +1,4 @@
-FROM golang:1.27.2-alpine@sha256:3b15ba438c60ab8fabe5fee3b11025c0049e358b31feff384648f11fc8e335f8 AS build
+FROM golang:1.27.4-alpine@sha256:ea30e25680a5470bac02b08bb0e0a735fb75bd0ab7d431b9b95ee0abef362586 AS build
 
 WORKDIR /src
 ENV GOTOOLCHAIN=local
@@ -9,7 +9,7 @@ COPY internal ./internal
 COPY cmd/terraform-runner ./cmd/terraform-runner
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o /out/terraform-runner ./cmd/terraform-runner
 
-FROM hashicorp/terraform:1.14.0@sha256:ba2c4be6f0c83ddbb15db29587a17fb6750c92e6ec9ea36a03ef21589595e65e AS provider-mirror
+FROM hashicorp/terraform:1.17.2@sha256:6eee8a25bd90871fb2496c04c98d08d39bc402734e3d30980fa5aec017bda77f AS provider-mirror
 WORKDIR /module
 COPY test/fixtures/terraform/aws-compatible-basic/main.tf test/fixtures/terraform/aws-compatible-basic/variables.tf test/fixtures/terraform/aws-compatible-basic/.terraform.lock.hcl ./
 COPY config/terraform/runner.tfrc /etc/kpcp/terraform.rc
@@ -18,17 +18,20 @@ ENV TF_CLI_CONFIG_FILE=/etc/kpcp/terraform.rc
 # Check the registry distribution against the committed archive checksum before unpacking.
 RUN set -eu; \
     terraform providers mirror -platform=linux_amd64 /packed; \
-    archive=/packed/registry.terraform.io/hashicorp/aws/terraform-provider-aws_5.100.0_linux_amd64.zip; \
+    archive=/packed/registry.terraform.io/hashicorp/aws/terraform-provider-aws_6.74.0_linux_amd64.zip; \
     digest="$(sha256sum "$archive" | cut -d ' ' -f 1)"; \
     grep -Fq "\"zh:$digest\"" .terraform.lock.hcl; \
-    destination=/opt/kpcp/terraform-providers/registry.terraform.io/hashicorp/aws/5.100.0/linux_amd64; \
+    destination=/opt/kpcp/terraform-providers/registry.terraform.io/hashicorp/aws/6.74.0/linux_amd64; \
     mkdir -p "$destination"; \
     unzip -q "$archive" -d "$destination"; \
     chmod -R a-w /opt/kpcp/terraform-providers; \
     terraform init -backend=false -input=false -lockfile=readonly -no-color; \
-    test -L .terraform/providers/registry.terraform.io/hashicorp/aws/5.100.0/linux_amd64
+    test -L .terraform/providers/registry.terraform.io/hashicorp/aws/6.74.0/linux_amd64
 
-FROM hashicorp/terraform:1.14.0@sha256:ba2c4be6f0c83ddbb15db29587a17fb6750c92e6ec9ea36a03ef21589595e65e
+FROM alpine:3.24.4@sha256:0f49f331d9212aff11b932863be4eb01cdf962969aa86dab7d1ee21ac6f5f52b
+RUN apk add --no-cache ca-certificates git openssh-client-default
+COPY --from=provider-mirror /bin/terraform /bin/terraform
+COPY config/terraform/LICENSE-upstream /licenses/Terraform
 COPY --from=provider-mirror /opt/kpcp/terraform-providers /opt/kpcp/terraform-providers
 COPY config/terraform/runner.tfrc /etc/kpcp/terraform.rc
 ENV TF_CLI_CONFIG_FILE=/etc/kpcp/terraform.rc

@@ -24,11 +24,14 @@ func TestFixedModuleAndBackendFailClosed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := ValidateModule(dir, "1.14.0", inputs); err != nil {
+	if err := ValidateModule(dir, "1.17.2", inputs); err != nil {
 		t.Fatal(err)
 	}
-	inputs["password"] = "inline"
 	if ValidateModule(dir, "1.14.0", inputs) == nil {
+		t.Fatal("the upgraded module accepted a historical Terraform version")
+	}
+	inputs["password"] = "inline"
+	if ValidateModule(dir, "1.17.2", inputs) == nil {
 		t.Fatal("undeclared credential input accepted")
 	}
 	delete(inputs, "password")

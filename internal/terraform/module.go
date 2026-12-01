@@ -30,7 +30,8 @@ func ValidateModule(dir, version string, inputs map[string]string) error {
 	if err := json.Unmarshal(content, &contract); err != nil {
 		return err
 	}
-	if contract.ID != "aws-s3-lifecycle-v1" || contract.TerraformVersion != version || version != "1.14.0" || len(contract.Inputs) == 0 {
+	supportedVersion := version == "1.14.0" || version == "1.17.2"
+	if contract.ID != "aws-s3-lifecycle-v1" || !supportedVersion || contract.TerraformVersion != version || len(contract.Inputs) == 0 {
 		return fmt.Errorf("module identity, exact Terraform version and input contract are required")
 	}
 	if lock, err := os.ReadFile(filepath.Join(dir, ".terraform.lock.hcl")); err != nil || len(lock) == 0 {

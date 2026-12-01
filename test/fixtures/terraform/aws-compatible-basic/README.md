@@ -1,8 +1,8 @@
 # Fixed AWS-compatible lifecycle fixture
 
 This committed HCL module replaces the `localstack-basic` path. Terraform remains
-pinned to 1.14.0, AWS provider to 5.100.0, and the original dependency lockfile is
-retained. No source generator or emulator bootstrap is involved.
+pinned to 1.17.2 and the AWS provider to 6.74.0. The lockfile lists signed
+provider packages for Linux amd64 and Windows amd64. No source generator or emulator bootstrap is involved.
 
 The module creates one explicitly named S3 bucket and outputs an allowlisted
 connection to an already supplied Kubernetes target. It does not create a cluster

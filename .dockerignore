@@ -14,6 +14,7 @@
 !config/
 !config/terraform/
 !config/terraform/runner.tfrc
+!config/terraform/LICENSE-upstream
 !test/
 !test/fixtures/
 !test/fixtures/terraform/

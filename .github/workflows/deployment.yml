@@ -109,8 +109,10 @@ jobs:
                 --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/build-images.yml" --predicate-type "$predicate"
             done
           done
+          git fetch --no-tags --depth=1 origin "$revision"
+          git show "$revision:config/halter/release.json" > "$RUNNER_TEMP/halter-release.json"
           halter=$(jq -er .images.halter config/images.lock.json)
-          docker image inspect "$halter" | jq -e --slurpfile pins config/halter/release.json '
+          docker image inspect "$halter" | jq -e --slurpfile pins "$RUNNER_TEMP/halter-release.json" '
             .[0].Config.Labels as $labels | $pins[0] as $release
             | $labels["io.kpcp.upstream.release"] == $release.tag
             and $labels["io.kpcp.upstream.revision"] == $release.revision

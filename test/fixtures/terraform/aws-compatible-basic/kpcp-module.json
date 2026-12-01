@@ -1,6 +1,6 @@
 {
   "id": "aws-s3-lifecycle-v1",
-  "terraformVersion": "1.14.0",
+  "terraformVersion": "1.17.2",
   "inputs": {
     "region": true, "s3_endpoint": true, "sts_endpoint": true,
     "bucket_name": true, "target_provider": false, "target_account_id": false,
