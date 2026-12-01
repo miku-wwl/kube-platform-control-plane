@@ -6,6 +6,8 @@ import (
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 )
 
+const HalterValkeyAPIVersion = "cache.halter.io/v1alpha1"
+
 func Ready(object *unstructured.Unstructured) (bool, string, error) {
 	if object == nil {
 		return false, "object missing", fmt.Errorf("object is required")
@@ -50,6 +52,9 @@ func Ready(object *unstructured.Unstructured) (bool, string, error) {
 	case "CustomResourceDefinition":
 		return conditionTrue(object, "Established")
 	case "ValkeyCluster":
+		if object.GetAPIVersion() == HalterValkeyAPIVersion {
+			return halterReady(object)
+		}
 		observed, _, _ := unstructured.NestedInt64(object.Object, "status", "observedGeneration")
 		if observed < generation {
 			return false, "observedGeneration is behind", nil
@@ -66,6 +71,32 @@ func Ready(object *unstructured.Unstructured) (bool, string, error) {
 	default:
 		return false, "readiness adapter unavailable", nil
 	}
+}
+
+func halterReady(object *unstructured.Unstructured) (bool, string, error) {
+	if object.GetDeletionTimestamp() != nil {
+		return false, "ValkeyCluster is being deleted", nil
+	}
+	conditions, _, err := unstructured.NestedSlice(object.Object, "status", "conditions")
+	if err != nil {
+		return false, "invalid Halter conditions", err
+	}
+	found := false
+	for _, raw := range conditions {
+		condition, ok := raw.(map[string]interface{})
+		if !ok || condition["type"] != "KPCPReady" {
+			continue
+		}
+		observed, _ := condition["observedGeneration"].(int64)
+		if found || observed <= 0 || observed != object.GetGeneration() || condition["status"] != "True" || condition["reason"] != "Converged" {
+			return false, "Halter has not confirmed current-generation convergence", nil
+		}
+		found = true
+	}
+	if !found {
+		return false, "Halter generation-aware condition not reported", nil
+	}
+	return true, "Halter confirmed current-generation convergence", nil
 }
 
 func conditionTrue(object *unstructured.Unstructured, conditionType string) (bool, string, error) {

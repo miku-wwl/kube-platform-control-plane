@@ -26,7 +26,7 @@ func approvalFixture() (*platform.InfraStack, *platform.TerraformRun, *platform.
 	plan.UID = "plan-uid"
 	plan.Spec.ExecutionContextDigest = planContextDigest(stack.Spec, nil)
 	expires := metav1.NewTime(time.Now().Add(time.Hour))
-	plan.Status = platform.TerraformRunStatus{ExecutionOutcome: "ChangesPresent", EvidenceCaptured: true, ArtifactsReady: true, TerminalResultRef: "terminal", TerminalResultDigest: "sha256:terminal", PlanDigest: "sha256:plan", PlanReportRef: "report", PlanReportDigest: "sha256:report", EffectivePlanInputDigest: "sha256:inputs", PlanExpiresAt: &expires}
+	plan.Status = platform.TerraformRunStatus{ExecutionOutcome: "ChangesPresent", HasChanges: true, EvidenceCaptured: true, ArtifactsReady: true, TerminalResultRef: "terminal", TerminalResultDigest: "sha256:terminal", PlanDigest: "sha256:plan", PlanReportRef: "report", PlanReportDigest: "sha256:report", EffectivePlanInputDigest: "sha256:inputs", PlanExpiresAt: &expires}
 	approval := &platform.ChangeApproval{ObjectMeta: metav1.ObjectMeta{Name: "approval", Namespace: stack.Namespace, UID: "approval-uid"}, Spec: platform.ChangeApprovalSpec{PlanRunRef: corev1.LocalObjectReference{Name: plan.Name}, PlanRunUID: string(plan.UID), PlanDigest: plan.Status.PlanDigest, ExecutionContextDigest: plan.Spec.ExecutionContextDigest, EffectivePlanInputDigest: plan.Status.EffectivePlanInputDigest, PlanReportRef: plan.Status.PlanReportRef, PlanReportDigest: plan.Status.PlanReportDigest}}
 	return stack, plan, approval
 }
@@ -208,8 +208,10 @@ func TestTerminalIdentityAndRuntimeFailureRetainSafety(t *testing.T) {
 
 func TestApplyOnlyReadinessPreservesExplicitPolicy(t *testing.T) {
 	object := &unstructured.Unstructured{Object: map[string]any{"apiVersion": "v1", "kind": "ConfigMap", "metadata": map[string]any{"name": "owned", "namespace": "owned"}}}
+	object.SetUID("owned-uid")
+	object.SetLabels(map[string]string{"platform.example.io/managed-by": "platform-control-plane", "platform.example.io/ownership-id": "owned-environment"})
 	kube := dynamicfake.NewSimpleDynamicClient(runtime.NewScheme(), object)
-	item := runtimer.InventoryItem{Version: "v1", Resource: "configmaps", Kind: "ConfigMap", Namespace: "owned", Name: "owned", ReadinessPolicy: "ApplyOnly"}
+	item := runtimer.InventoryItem{Version: "v1", Resource: "configmaps", Kind: "ConfigMap", Namespace: "owned", Name: "owned", UID: "owned-uid", OwnershipID: "owned-environment", ReadinessPolicy: "ApplyOnly"}
 	r := ResourceSetReconciler{}
 	if _, _, status := r.runtimeReadiness(context.Background(), []runtimer.InventoryItem{item}, kube); status != metav1.ConditionTrue {
 		t.Fatal("ApplyOnly resource incorrectly requires a readiness adapter")

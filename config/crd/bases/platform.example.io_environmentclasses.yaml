@@ -330,6 +330,10 @@ spec:
                     x-kubernetes-validations:
                     - message: EnvironmentClass runtime profile is immutable
                       rule: self == oldSelf
+                  valkeyStorageClass:
+                    type: string
+                  valkeyStorageSize:
+                    type: string
                 type: object
               source:
                 properties:

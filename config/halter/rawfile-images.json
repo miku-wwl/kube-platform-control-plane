@@ -1,0 +1,6 @@
+{
+  "docker.io/openebs/rawfile-localpv:v0.15.3": "sha256:3f5e3bd60011fe29f1581a8661cfc384bf542ea3b86d25703a6e801cb553b06f",
+  "registry.k8s.io/sig-storage/csi-node-driver-registrar:v2.17.0": "sha256:0fc05c749072bea889beffc97499f6836f74aebe351c78ff8d90d671c35f04da",
+  "registry.k8s.io/sig-storage/csi-provisioner:v6.3.0": "sha256:54de28a6565647405647b34d092eefb4a51c7be14f29bdafc721773a5ec0600c",
+  "registry.k8s.io/sig-storage/csi-resizer:v2.2.1": "sha256:da560f720351d2c5ed1d3f85ad5a03d3935967a0586810eb2c1ea4d3109493fa"
+}

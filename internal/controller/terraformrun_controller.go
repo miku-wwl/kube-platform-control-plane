@@ -36,6 +36,7 @@ import (
 // +kubebuilder:rbac:groups="",resources=pods/log,verbs=get
 type TerraformRunReconciler struct {
 	client.Client
+	APIReader        client.Reader
 	Scheme           *runtime.Scheme
 	ExecutionEnabled bool
 	GitImage         string
@@ -48,31 +49,32 @@ type TerraformRunReconciler struct {
 }
 
 type runnerTerminalResult struct {
-	RunUID                   string    `json:"terraformRunUID"`
-	JobUID                   string    `json:"jobUID,omitempty"`
-	StartedAt                time.Time `json:"startedAt"`
-	FinishedAt               time.Time `json:"finishedAt"`
-	Operation                string    `json:"operation"`
-	TerraformExitCode        int       `json:"terraformExitCode"`
-	ExecutionOutcome         string    `json:"executionOutcome"`
-	ArtifactsReady           bool      `json:"artifactsReady"`
-	HasChanges               bool      `json:"hasChanges"`
-	Error                    string    `json:"error,omitempty"`
-	PlanRef                  string    `json:"planRef,omitempty"`
-	PlanDigest               string    `json:"planDigest,omitempty"`
-	SourceBundleRef          string    `json:"sourceBundleRef,omitempty"`
-	SourceBundleDigest       string    `json:"sourceBundleDigest,omitempty"`
-	BackendConfigRef         string    `json:"backendConfigRef,omitempty"`
-	BackendConfigDigest      string    `json:"backendConfigDigest,omitempty"`
-	PlanReportRef            string    `json:"planReportRef,omitempty"`
-	PlanReportDigest         string    `json:"planReportDigest,omitempty"`
-	TerminalResultRef        string    `json:"terminalResultRef,omitempty"`
-	TerminalResultDigest     string    `json:"terminalResultDigest,omitempty"`
-	EffectivePlanInputDigest string    `json:"effectivePlanInputDigest,omitempty"`
-	TargetDiscoveryRef       string    `json:"targetDiscoveryRef,omitempty"`
-	TargetDiscoveryDigest    string    `json:"targetDiscoveryDigest,omitempty"`
-	MutationClassification   string    `json:"mutationClassification,omitempty"`
-	MutationMayHaveOccurred  bool      `json:"mutationMayHaveOccurred"`
+	Recovery                 *terraformexec.RecoveryObservation `json:"recovery,omitempty"`
+	RunUID                   string                             `json:"terraformRunUID"`
+	JobUID                   string                             `json:"jobUID,omitempty"`
+	StartedAt                time.Time                          `json:"startedAt"`
+	FinishedAt               time.Time                          `json:"finishedAt"`
+	Operation                string                             `json:"operation"`
+	TerraformExitCode        int                                `json:"terraformExitCode"`
+	ExecutionOutcome         string                             `json:"executionOutcome"`
+	ArtifactsReady           bool                               `json:"artifactsReady"`
+	HasChanges               bool                               `json:"hasChanges"`
+	Error                    string                             `json:"error,omitempty"`
+	PlanRef                  string                             `json:"planRef,omitempty"`
+	PlanDigest               string                             `json:"planDigest,omitempty"`
+	SourceBundleRef          string                             `json:"sourceBundleRef,omitempty"`
+	SourceBundleDigest       string                             `json:"sourceBundleDigest,omitempty"`
+	BackendConfigRef         string                             `json:"backendConfigRef,omitempty"`
+	BackendConfigDigest      string                             `json:"backendConfigDigest,omitempty"`
+	PlanReportRef            string                             `json:"planReportRef,omitempty"`
+	PlanReportDigest         string                             `json:"planReportDigest,omitempty"`
+	TerminalResultRef        string                             `json:"terminalResultRef,omitempty"`
+	TerminalResultDigest     string                             `json:"terminalResultDigest,omitempty"`
+	EffectivePlanInputDigest string                             `json:"effectivePlanInputDigest,omitempty"`
+	TargetDiscoveryRef       string                             `json:"targetDiscoveryRef,omitempty"`
+	TargetDiscoveryDigest    string                             `json:"targetDiscoveryDigest,omitempty"`
+	MutationClassification   string                             `json:"mutationClassification,omitempty"`
+	MutationMayHaveOccurred  bool                               `json:"mutationMayHaveOccurred"`
 }
 
 func (r *TerraformRunReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
@@ -102,7 +104,7 @@ func (r *TerraformRunReconciler) Reconcile(ctx context.Context, req ctrl.Request
 	}
 
 	if object.Status.JobRef == nil {
-		profile, err := resolveExecutionProfile(ctx, r.Client, object.Namespace, object.Spec.ExecutionProfile)
+		profile, err := resolveExecutionProfile(ctx, r.readAPI(), object.Namespace, object.Spec.ExecutionProfile)
 		if err != nil || profile.CredentialsIdentity == "" || !immutableImage.MatchString(object.Spec.Executor.Image) {
 			message := "frozen emulator credentials and immutable runner image are required"
 			if err != nil {
@@ -141,6 +143,16 @@ func (r *TerraformRunReconciler) Reconcile(ctx context.Context, req ctrl.Request
 				return r.updateExecutionStatus(ctx, &object, "Rejected", metav1.ConditionFalse, "BackendRejected", err.Error())
 			}
 		}
+		if object.Spec.Operation == "Plan" && object.Spec.Recovery != nil {
+			var stack platformv1alpha1.InfraStack
+			err := r.readAPI().Get(ctx, client.ObjectKey{Namespace: object.Namespace, Name: object.Spec.StackRef.Name}, &stack)
+			if err == nil {
+				err = r.validateRecoveryRequest(ctx, &stack, &object, "")
+			}
+			if err != nil {
+				return r.updateExecutionStatus(ctx, &object, "Rejected", metav1.ConditionFalse, "RecoveryRequestRejected", err.Error())
+			}
+		}
 		if !r.ensureExecutionSlot(&object, false) {
 			result, err := r.updateExecutionStatus(ctx, &object, "Pending", metav1.ConditionFalse, "ExecutionSlotUnavailable", "Terraform execution is waiting for an available concurrency slot.")
 			result.RequeueAfter = time.Second
@@ -158,7 +170,7 @@ func (r *TerraformRunReconciler) Reconcile(ctx context.Context, req ctrl.Request
 			return r.updateExecutionStatus(ctx, &object, "Rejected", metav1.ConditionFalse, "TerraformJobRejected", err.Error())
 		}
 		var existing batchv1.Job
-		getErr := r.Get(ctx, types.NamespacedName{Name: job.Name, Namespace: job.Namespace}, &existing)
+		getErr := r.readAPI().Get(ctx, types.NamespacedName{Name: job.Name, Namespace: job.Namespace}, &existing)
 		if apierrors.IsNotFound(getErr) {
 			if err := ctrl.SetControllerReference(&object, job, r.Scheme); err != nil {
 				r.releaseExecutionSlot(&object)
@@ -197,7 +209,7 @@ func (r *TerraformRunReconciler) Reconcile(ctx context.Context, req ctrl.Request
 	}
 
 	var job batchv1.Job
-	if err := r.Get(ctx, types.NamespacedName{Name: object.Status.JobRef.Name, Namespace: object.Namespace}, &job); err != nil {
+	if err := r.readAPI().Get(ctx, types.NamespacedName{Name: object.Status.JobRef.Name, Namespace: object.Namespace}, &job); err != nil {
 		if apierrors.IsNotFound(err) {
 			return r.updateExecutionStatus(ctx, &object, "Indeterminate", metav1.ConditionUnknown, "TerraformJobMissing", "Terraform Job disappeared before terminal evidence was captured.")
 		}
@@ -251,8 +263,9 @@ func (r *TerraformRunReconciler) validateApplyApproval(ctx context.Context, appl
 	if apply.Spec.ApprovalRef == nil || apply.Spec.ApprovalRef.Name == "" || apply.Spec.ApprovalUID == "" || apply.Spec.PlanRunUID == "" {
 		return fmt.Errorf("Apply requires approvalRef, approvalUID, and planRunUID")
 	}
+	reader := r.readAPI()
 	var approval platformv1alpha1.ChangeApproval
-	if err := r.Get(ctx, types.NamespacedName{Name: apply.Spec.ApprovalRef.Name, Namespace: apply.Namespace}, &approval); err != nil {
+	if err := reader.Get(ctx, types.NamespacedName{Name: apply.Spec.ApprovalRef.Name, Namespace: apply.Namespace}, &approval); err != nil {
 		return fmt.Errorf("read ChangeApproval: %w", err)
 	}
 	if string(approval.UID) != apply.Spec.ApprovalUID {
@@ -262,13 +275,13 @@ func (r *TerraformRunReconciler) validateApplyApproval(ctx context.Context, appl
 		return fmt.Errorf("approval digest binding mismatch")
 	}
 	var plan platformv1alpha1.TerraformRun
-	if err := r.Get(ctx, types.NamespacedName{Name: approval.Spec.PlanRunRef.Name, Namespace: apply.Namespace}, &plan); err != nil {
+	if err := reader.Get(ctx, types.NamespacedName{Name: approval.Spec.PlanRunRef.Name, Namespace: apply.Namespace}, &plan); err != nil {
 		return fmt.Errorf("read PlanRun: %w", err)
 	}
 	if string(plan.UID) != apply.Spec.PlanRunUID {
 		return fmt.Errorf("PlanRun UID mismatch")
 	}
-	if plan.Status.PlanDigest == "" || plan.Status.PlanDigest != apply.Spec.PlanDigest || plan.Status.ExecutionOutcome != "ChangesPresent" || !planEvidenceReady(&plan) {
+	if plan.Status.PlanDigest == "" || plan.Status.PlanDigest != apply.Spec.PlanDigest || !plan.RequiresApproval() || !planEvidenceReady(&plan) {
 		return fmt.Errorf("PlanRun digest mismatch")
 	}
 	if plan.Status.PlanReportRef == "" || plan.Status.PlanReportDigest == "" || apply.Spec.PlanReportRef != plan.Status.PlanReportRef || apply.Spec.PlanReportDigest != plan.Status.PlanReportDigest {
@@ -293,13 +306,16 @@ func (r *TerraformRunReconciler) validateApplyApproval(ctx context.Context, appl
 		return fmt.Errorf("infrastructure execution identity digest mismatch")
 	}
 	var stack platformv1alpha1.InfraStack
-	if err := r.Get(ctx, client.ObjectKey{Namespace: apply.Namespace, Name: apply.Spec.StackRef.Name}, &stack); err != nil {
+	if err := reader.Get(ctx, client.ObjectKey{Namespace: apply.Namespace, Name: apply.Spec.StackRef.Name}, &stack); err != nil {
 		return err
 	}
-	if apply.Name != applyRunName(plan.Name, string(plan.UID)) || !ownedBy(apply, &stack, "InfraStack") {
+	if apply.Name != applyRunName(plan.Name, string(plan.UID)) || !ownedBy(apply, &stack, "InfraStack") || !ownedBy(&plan, &stack, "InfraStack") {
 		return fmt.Errorf("Apply must be the unique Plan-owned execution intent")
 	}
 	if err := validateApplyAdmission(&stack, &plan, &approval); err != nil {
+		return err
+	}
+	if err := r.validateRecoveryRequest(ctx, &stack, &plan, string(apply.UID)); err != nil {
 		return err
 	}
 	if !reflect.DeepEqual(buildApplyRun(&stack, &plan, &approval, apply.Name).Spec, apply.Spec) {
@@ -412,6 +428,9 @@ func (r *TerraformRunReconciler) buildJob(object *platformv1alpha1.TerraformRun)
 		ExpectedTerraformVersion:       object.Spec.ExpectedTerraformVersion,
 		PlanRef:                        object.Spec.PlanRef,
 		PlanDigest:                     object.Spec.PlanDigest,
+		PlanReportRef:                  object.Spec.PlanReportRef,
+		PlanReportDigest:               object.Spec.PlanReportDigest,
+		Recovery:                       object.Spec.Recovery,
 		TargetDiscoveryRef:             object.Spec.TargetDiscoveryRef,
 		TargetDiscoveryDigest:          object.Spec.TargetDiscoveryDigest,
 	}
@@ -527,7 +546,11 @@ func verifyTerminalEvidence(ctx context.Context, store *artifacts.Store, object 
 	if object.Spec.Operation == "Plan" {
 		refs = append(refs, artifacts.Ref{Key: result.PlanReportRef, Digest: result.PlanReportDigest})
 	}
-	if result.ExecutionOutcome == "NoChange" || result.ExecutionOutcome == "Succeeded" {
+	if object.Spec.Recovery != nil {
+		if err := validateRecoveryProof(ctx, store, object, result); err != nil {
+			return err
+		}
+	} else if result.ExecutionOutcome == "NoChange" || result.ExecutionOutcome == "Succeeded" {
 		refs = append(refs, artifacts.Ref{Key: result.TargetDiscoveryRef, Digest: result.TargetDiscoveryDigest})
 	}
 	if object.Spec.Operation == "Apply" && (result.PlanDigest != object.Spec.PlanDigest || result.SourceBundleDigest != object.Spec.Source.Digest || result.BackendConfigDigest != object.Spec.BackendConfigArtifactDigest) {
@@ -545,6 +568,7 @@ func verifyTerminalEvidence(ctx context.Context, store *artifacts.Store, object 
 }
 
 func (r *TerraformRunReconciler) applyTerminalResult(ctx context.Context, object *platformv1alpha1.TerraformRun, result runnerTerminalResult, job *batchv1.Job) (ctrl.Result, error) {
+	object.Status.RecoveryVerified = object.Spec.Recovery != nil && object.Spec.Operation == "Apply" && result.ExecutionOutcome == "Succeeded" && result.ArtifactsReady
 	object.Status.EvidenceCaptured = true
 	object.Status.ArtifactsReady = result.ArtifactsReady
 	object.Status.HasChanges = result.HasChanges
@@ -604,7 +628,7 @@ func (r *TerraformRunReconciler) applyTerminalResult(ctx context.Context, object
 	outcome := result.ExecutionOutcome
 	if !result.ArtifactsReady {
 		outcome = "Failed"
-		if object.Spec.Operation == "Apply" {
+		if object.Spec.Operation == "Apply" && !(result.ExecutionOutcome == "Failed" && result.MutationClassification == "FailedPreMutation" && !result.MutationMayHaveOccurred) {
 			outcome = "Indeterminate"
 		}
 	}

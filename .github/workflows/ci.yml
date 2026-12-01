@@ -34,7 +34,7 @@ jobs:
       - name: Build
         run: go build ./...
       - name: State live lanes are not part of default CI
-        run: echo "DeepSeek billing tests and Kubernetes/MiniStack lifecycle tests require explicit local opt-in and are not claimed by this workflow."
+        run: echo "DeepSeek billing tests and Kubernetes/LocalStack lifecycle tests require explicit local opt-in and are not claimed by this workflow."
 
   frontend:
     name: Frontend tests and build
@@ -69,6 +69,10 @@ jobs:
         run: terraform -chdir=test/fixtures/terraform/aws-compatible-basic init -backend=false -input=false -lockfile=readonly
       - name: Validate fixed fixture
         run: terraform -chdir=test/fixtures/terraform/aws-compatible-basic validate -no-color
+      - name: Initialize the LocalStack bootstrap module
+        run: terraform -chdir=config/terraform/localstack-bootstrap init -backend=false -input=false -lockfile=readonly
+      - name: Validate the LocalStack bootstrap module
+        run: terraform -chdir=config/terraform/localstack-bootstrap validate -no-color
 
   repository-quality:
     name: Documentation links and whitespace
@@ -79,6 +83,8 @@ jobs:
           fetch-depth: 0
       - name: Validate local Markdown links
         run: python3 scripts/check_markdown_links.py
+      - name: Verify published acceptance evidence
+        run: python3 scripts/verify_release_evidence.py --integrity-only
       - name: Check committed whitespace
         env:
           EVENT_NAME: ${{ github.event_name }}

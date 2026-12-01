@@ -1,0 +1,31 @@
+global:
+  analytics:
+    enabled: false
+  imagePullPolicy: Never
+analytics:
+  enabled: false
+capabilities:
+  snapshots:
+    enabled: false
+  resize:
+    enabled: true
+crds:
+  csi:
+    volumeSnapshots:
+      enabled: false
+node:
+  hostNetwork: false
+  defaultPool: default
+  storagePools:
+    default:
+      path: /var/local/kpcp-acceptance/rawfile
+storageClasses:
+  - name: kpcp-rawfile-retain
+    enabled: true
+    volumeBindingMode: WaitForFirstConsumer
+    isDefault: false
+    allowVolumeExpansion: true
+    reclaimPolicy: Retain
+    fsType: ext4
+    thinProvision: "true"
+snapshotClasses: []

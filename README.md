@@ -1,172 +1,110 @@
-# kube-platform-control-plane
+# Kube Platform Control Plane
 
-KPCP is a Kubernetes-native cloud infrastructure control plane. Go controllers
-own reconciliation, Terraform Job lifecycle, exact Plan approval, immutable
-execution evidence, recovery, target isolation and finalization.
+KPCP runs approved Terraform changes from Kubernetes. An operator reviews one immutable plan,
+and a short-lived Runner executes that saved plan with the same source, inputs, credentials,
+backend, and target. When the outcome of a mutation is uncertain, KPCP preserves the
+environment and gathers fresh evidence before it accepts another approval.
 
-```text
-PlatformEnvironment -> EnvironmentClass -> InfraStack -> TerraformRun: Plan
-  -> exact ChangeApproval -> saved-plan Apply -> trusted TargetDiscovery
-  -> ResourceSet reconciliation -> EnvironmentReady
+The project uses Go, Kubernetes, Terraform, and a React/TypeScript console. The accepted
+development environment uses Docker Desktop, Kind, and an existing external LocalStack
+gateway. For stateful workloads, KPCP composes the Halter Valkey Cluster Operator with
+OpenEBS Rawfile CSI.
+
+## Engineering status
+
+| Gate | Result | Verification |
+| --- | --- | --- |
+| Pre-2.6 | **PASS** | Exact approval, immutable receipts, isolation across targets and workspaces, update, and destroy |
+| Phase 2.6 Recovery | **PASS** | Four executed Apply and Destroy recovery chains with controller takeover |
+| Core Control Plane Freeze | **GO** | Frozen source and measured Controller/Runner OCI identities |
+| Phase 3 Halter composition | **PASS** | Live Valkey lifecycle, scaling, failover, rolling update, drift repair, CSI expansion, and cleanup |
+| Independent review and final acceptance | **VERIFIED / GO** | Source, test identities, recovery terminals, and cleanup receipts cross-checked |
+
+The detailed report includes the 30-item matrix, the original Phase 3 callback failure,
+and its successful guarded rerun on the same retired fixture.
+[Engineering release](docs/release.md) ·
+[Full acceptance report](docs/KPCP-continuation-acceptance.md) ·
+[Machine-readable evidence](docs/KPCP-continuation-evidence.json)
+
+## How it works
+
+```mermaid
+flowchart LR
+    User[Operator or Console] --> Env[PlatformEnvironment]
+    Env --> Class[EnvironmentClass and target binding]
+    Class --> Stack[InfraStack controller]
+    Stack --> Plan[Plan Runner Job]
+    Plan --> Evidence[(Plan and terminal evidence)]
+    User --> Approval[ChangeApproval]
+    Evidence --> Approval
+    Approval --> Apply[Saved-plan Apply Runner Job]
+    Apply --> State[(Terraform workspace state)]
+    Apply --> Runtime[ResourceSet on the enrolled target]
+    Runtime --> Halter[Halter Operator]
+    Halter --> Valkey[Valkey cluster and CSI volumes]
+    Apply -->|Uncertain outcome| Recovery[Observe and prepare recovery plan]
+    Recovery --> Approval
 ```
 
-## Phase 2.5 status
+- **Exact approval.** A ChangeApproval binds the Plan Run UID, digest, report, and effective
+  execution context. The Runner executes the saved plan after rechecking those bindings.
+- **Immutable evidence.** Source bundles, plan artifacts, terminal records, and Job UIDs let
+  restarted controllers establish what ran and whether it settled.
+- **Recovery and ownership.** A mutation fence holds the finalizer while the controller
+  reconciles state and observable cloud effects. A new recovery plan and separate approval
+  govern deletion in the reviewed S3 module.
+- **Target isolation.** Targets are bound to the Kubernetes API incarnation and credentials.
+  Independent namespaces, workspaces, and Runner identities keep one environment's
+  reconciliation and finalization from changing its neighbors.
+- **Stateful lifecycle.** ResourceSet owns the application declaration. Halter owns the
+  Valkey cluster, slots, replication, and rollout. KPCP uses current-generation readiness
+  and observes Retain storage before starting infrastructure teardown.
 
-Phase 2.5B implements explicit emulator execution profiles, fixed modules,
-saved-plan admission and durable recovery. Real MiniStack/Kubernetes lifecycle
-tests run through Go. **PHASE_2_5B = PARTIAL:** two-cluster isolation and full
-legacy API/browser acceptance remain open; see the current validation report.
+[Architecture and invariants](docs/architecture.md) ·
+[API and controller contracts](docs/architecture.md#api-write-boundaries) ·
+[Halter gap analysis](docs/halter-gap-analysis.md)
 
-- [Cleanup report](docs/phase2.5/CLEANUP_REPORT.md): actual changes and checks.
-- [Architecture contract](docs/phase2.5/ARCHITECTURE_CONTRACT.md): authoritative responsibilities and safety requirements.
-- [Acceptance matrix](docs/phase2.5/ACCEPTANCE_COVERAGE_MATRIX.md): retained unit tests, extracted legacy assertions and pending E2E ports.
-- [Phase 2.5B handoff](docs/phase2.5/REFACTOR_HANDOFF.md): exact remaining files and dependencies.
-- [Component architecture and API contracts](docs/architecture.md).
-- [Implementation report](docs/phase2.5/IMPLEMENTATION_REPORT.md).
-- [Current validation and limitations](docs/phase2.5/VALIDATION_REPORT.md).
+## Quick start
 
-## Deployment prerequisites
+Use Go matching [go.mod](go.mod), Node.js and npm for [the console](web/), Terraform 1.14.0
+for the locked fixture checks, and Python 3 for documentation and evidence verification.
+From a clean checkout:
 
-Supply a management Kubernetes environment, explicit target kubeconfig contexts,
-CRDs/RBAC from `config/`, deployable OCI images, a pinned Terraform module source,
-backend/artifact storage, workload credentials and network access. KPCP does not
-create clusters, start a container engine/emulator, rewrite DNS or discover the
-host OS. The stable manager manifest is a deployment template: replace its image
-reference and supply environment-specific credentials, endpoints and egress rules.
-Terraform execution and AWS EKS integration remain disabled unless explicitly enabled.
-
-The target stack is Go/controller-runtime, standard Kubernetes APIs, fixed
-versioned HCL modules and Terraform Jobs. MiniStack is the intended local AWS
-emulator. S3/STS, conditional writes and the saved-plan lifecycle have live
-evidence in the validation report; service-wide compatibility is not implied.
-Podman is the preferred developer OCI build tool. The two Dockerfiles are standard
-OCI image build inputs and impose no Docker CLI/runtime requirement.
-
-| Component | Owns |
-|---|---|
-| Operator | Plans execution attempts, validates approvals/evidence, schedules Jobs, recovers and finalizes |
-| Terraform module | Fixed resource declarations, typed provider inputs and allowlisted outputs |
-| Cloud emulator | AWS-compatible APIs only; no control-plane lifecycle |
-| Deployment tooling | Cluster, image, source, storage, credential and routing prerequisites |
-| Developer commands | Build, install, check and invoke Go tests |
-
-New supplied-cluster targets use `provider: kubernetes`. Existing `kind` identities
-remain supported as serialized compatibility values. Neither value causes cluster
-creation. Set `PCP_TARGETS_FILE` to a JSON array of `{identity, connection}` and
-`PCP_KUBECONFIG` to the supplied kubeconfig. Identity uses `provider: kubernetes`,
-`accountId`, `region`, `clusterName` and `incarnationId` (the actual kube-system
-namespace UID). Connection uses `authMode: kubeconfig-context`, explicit
-`kubeContext`, `endpoint: kubeconfig:<context>` and `networkRouteProfile: kubeconfig`.
-Registration checks that UID against the API. Legacy `PCP_TARGET_CONTEXTS`
-continues to register legacy serialized identities only.
-
-Artifact configuration uses `PCP_ARTIFACT_ENDPOINT`, `PCP_ARTIFACT_REGION`,
-`PCP_ARTIFACT_BUCKET` and optional `PCP_ARTIFACT_KMS_KEY_ID`. Explicit HTTP(S)
-endpoints use path-style S3 and explicit dummy environment credentials
-(`AWS_ACCESS_KEY_ID=000000000000`, `AWS_SECRET_ACCESS_KEY=test`, no session token).
-Empty/AWS endpoints and ambient credential fallback are rejected. The Class
-`executionProfile` supplies emulator endpoints, region, 12-digit account,
-artifact bucket and namespace-local `credentialsSecretRef`; the Secret contains
-those same dummy AWS keys. The Operator binds its UID/resourceVersion to the Plan.
-Runner Jobs receive Secret references. Provider/backend endpoints must match
-the profile; the controller may use a separately routed host alias.
-Base egress allows DNS/443/6443; custom emulator/source ports need explicit site rules.
-
-## Local console
-
-Use Go matching `go.mod`, Node.js/npm for `web/`, and a supplied Kubernetes
-configuration. The unauthenticated API binds to `127.0.0.1:8090`; Vite binds to
-`127.0.0.1:5173` and proxies `/api`. Keep these local operator tools on loopback.
-
-```text
-go run ./cmd/platform-api
+```sh
+go test ./... -count=1
+go vet ./...
+go build ./...
 npm --prefix web ci
+npm --prefix web test
+npm --prefix web run typecheck
+npm --prefix web run build
+terraform fmt -check -recursive
+python scripts/check_markdown_links.py
+python scripts/verify_release_evidence.py
+```
+
+For a live installation, supply a management API, enrolled target API, a pinned Git module,
+OCI images, and an operator-managed LocalStack endpoint. Deployment tooling can build
+images for dedicated Kind clusters. The LocalStack operator owns the emulator and its data.
+[Development and testing](docs/development.md) · [Deployment](docs/deployment.md) ·
+[Guarded reproduction](docs/development.md#reproduce-the-guarded-acceptance)
+
+The console uses a loopback API and Vite development server. Set the management kubeconfig
+and context as described in the development guide.
+
+```sh
+go run ./cmd/platform-api
 npm --prefix web run dev
 ```
 
-Configure the API with the same artifact bucket as the manager and an explicitly
-supplied loopback HTTP artifact transport. The existing artifact-preview loopback
-restriction is retained. AI defaults are `AI_PROVIDER=ollama`,
-`OLLAMA_ENDPOINT=http://127.0.0.1:11434`, `OLLAMA_MODEL=phi4-mini:latest`.
-The API uses an already installed model; deterministic offline drafts are available
-with `AI_PROVIDER=deterministic`. Model output is advisory typed intent: separate
-human submission creates the environment. No inference failure silently falls
-back, and there is no direct Apply endpoint.
+## Scope and history
 
-The optional DeepSeek provider uses the official Chat Completions API. Configure
-the backend process with `AI_PROVIDER=deepseek` and `DEEPSEEK_API_KEY`; the
-default endpoint is `https://api.deepseek.com` and the default model is
-`deepseek-flash` (also supported: `deepseek-v4-pro`). `DEEPSEEK_BASE_URL` is
-restricted to the official HTTPS origin. Keep the key in the backend process
-environment or an approved local secret manager; never put it in the frontend,
-Kubernetes resources, source control, reports, or CI. Requests may incur DeepSeek
-usage charges. Provider failures return a safe localized error and do not fall
-back to deterministic generation or submit infrastructure.
+Acceptance covers the local Kind topology and the reviewed Terraform S3 lifecycle through
+external LocalStack. The Halter worker and CSI experiments share one physical failure
+domain. Production AWS/EKS, cloud IAM and cross-host storage availability require their own
+validation. Default [GitHub Actions CI](.github/workflows/ci.yml) runs static and unit checks.
+The guarded live lanes run separately.
 
-The console retains environment details/timeline/plan topology, exact approvals,
-class validation/create/delete and persisted template snapshots. Classes are
-immutable; copy into a new named version. Templates are independent ConfigMaps
-in management `default`; deletion requires exact identity and does not delete
-existing classes/environments. EN/Chinese language selection is retained.
-
-## Verification
-
-Run from the repository root; no shell implementation is part of the runtime:
-
-```text
-go test ./... -count=1
-go build ./...
-go vet ./...
-npm --prefix web ci
-npm --prefix web run build
-terraform fmt -check test/fixtures/terraform/aws-compatible-basic
-terraform -chdir=test/fixtures/terraform/aws-compatible-basic init -backend=false -input=false -lockfile=readonly
-terraform -chdir=test/fixtures/terraform/aws-compatible-basic validate
-git diff --check
-```
-
-Terraform init/validate here are static tooling checks, not Plan/Apply acceptance.
-The fixed fixture has no default endpoint, bucket name or cluster context.
-
-Live tests are explicit opt-ins:
-
-```text
-KPCP_TEST_MINISTACK_ENDPOINT=<explicit endpoint> go test ./internal/artifacts -run TestMiniStackIntegration -v -count=1
-KPCP_E2E_CONFIG=<absolute JSON path> go test ./e2e -run TestLifecycle -v -count=1 -timeout=20m
-```
-
-Set these environment variables using your shell's syntax. E2E JSON fields are
-`Kubeconfig`, `Context`, `ControllerBinary`, `RunnerImage`, `HostEndpoint`,
-`PodEndpoint`, `SourceURL`, `SourceRevision`, optional `SecondContext` and
-`FaultFile`. Supply a dedicated management API,
-installed CRDs, a built controller executable, Pod-accessible fixed-module Git
-source pinned to its full commit, and an available runner image pinned by digest.
-This lane starts/restarts only its dedicated controller process, owns unique
-namespaces/classes/buckets, and preserves finalizers/evidence on failure.
-`KPCP_E2E_EVIDENCE_DIR` optionally retains diagnostics outside version control.
-The default one-cluster lane also checks real HTTP class/template/draft/approval/
-update/delete APIs and concurrent environments with independent state, runner
-identities and runtime namespaces. With `SecondContext`, the kubeconfig must contain both independent target contexts.
-The suite checks distinct incarnations, cross-target runtime absence, independent
-state, overlapping approvals/global Apply contention and ordinary cleanup on both
-targets. Without it the cross-cluster gate skips; single-cluster concurrency
-remains executable. Optional `FaultFile` must be a new absolute test-owned path;
-an externally supplied test transport uses its bucket-name content to inject
-temporary 503 responses. The suite checks retained finalizers and recovery,
-then removes the switch. MiniStack itself stays externally managed.
-Live advisory-model tests independently require `PCP_RUN_OLLAMA_INTEGRATION=1`.
-The optional DeepSeek semantic suite requires `KPCP_DEEPSEEK_LIVE=1` and a
-backend-only `DEEPSEEK_API_KEY`; it makes seven bounded serial requests to the
-official DeepSeek API and is never run by default CI. It can incur API usage
-charges. See [DeepSeek live validation](docs/phase2.5/qa/DEEPSEEK_LIVE_VALIDATION.md).
-
-## Historical evidence
-
-[Historical local validation](docs/phase2.5/LEGACY_VALIDATION_RECORD.md) retains
-the dated 2026-10-06 run IDs/results formerly in this README. The unchanged
-[Stage 2 validation report](docs/STAGE2_VALIDATION_REPORT.md),
-[freeze evidence](docs/STAGE2_FREEZE_EVIDENCE.md),
-[test design](docs/STAGE2_TEST_DESIGN.md), manual record and screenshots refer to
-historical versions. Their old Kind/LocalStack/PowerShell commands are not active
-instructions for this branch. The historical Stage 2 freeze had incomplete current
-browser acceptance. Historical PASS results are not Phase 2.5 or real AWS proof.
+The earlier Podman, Minikube, and MiniStack experiments, including the original Phase 2.5
+F04 chains, remain available as dated engineering records.
+[Known limitations and history](docs/release.md#known-limitations) · [License](LICENSE)

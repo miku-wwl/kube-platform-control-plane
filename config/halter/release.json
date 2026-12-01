@@ -1,0 +1,12 @@
+{
+  "source": "https://github.com/halter/valkey-cluster-operator.git",
+  "revision": "015921f26abe77fdb95ee78e5ea1bd452283f51f",
+  "tag": "v0.0.50",
+  "publishedOperatorImage": "ghcr.io/halter/valkey-cluster-operator:v0.0.50@sha256:578539db1dd544c058e75c138497b29065c2266b815c6881b7936f2e887d2bd7",
+  "operandImage": "ghcr.io/halter/valkey-server:9.1.3@sha256:daca57a01f02742c187801b6e71bae729e1b7f92118a5da045f0f18bfa9eeef8",
+  "operandLinuxAMD64Image": "ghcr.io/halter/valkey-server@sha256:ab2c132c47ab6da4fad2f1a6cc13d8a98b06dcf985156272f373f93b0ba3db29",
+  "exporterTemplateImage": "quay.io/oliver006/redis_exporter:v1.75.0-alpine",
+  "exporterLinuxAMD64Image": "quay.io/oliver006/redis_exporter@sha256:109cf0bd221adb45ab9b8538903a05f6cc3f5f5e15212638fae19b937ebd0b66",
+  "patch": "readiness.patch",
+  "statusCondition": "KPCPReady"
+}

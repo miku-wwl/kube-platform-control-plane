@@ -110,6 +110,7 @@ type TerraformRunView struct {
 	UID                      string        `json:"uid"`
 	Operation                string        `json:"operation"`
 	PlanMode                 string        `json:"planMode,omitempty"`
+	RecoveryOf               string        `json:"recoveryOf,omitempty"`
 	State                    string        `json:"state"`
 	Reason                   string        `json:"reason,omitempty"`
 	Message                  string        `json:"message,omitempty"`
@@ -369,7 +370,7 @@ func environmentSummary(environment *platformv1alpha1.PlatformEnvironment, class
 	}
 	if len(runs) > 0 {
 		latest := runs[len(runs)-1]
-		if latest.Spec.Operation == "Plan" && latest.Status.HasChanges && latest.Status.ExecutionOutcome == "ChangesPresent" && summary.LatestApproval == "" {
+		if latest.RequiresApproval() && summary.LatestApproval == "" {
 			summary.LatestApproval = "Required"
 		}
 	}
@@ -385,6 +386,9 @@ func runView(run *platformv1alpha1.TerraformRun, approvals []*platformv1alpha1.C
 		reason, message = condition.Reason, condition.Message
 	}
 	view := TerraformRunView{Namespace: run.Namespace, Name: run.Name, UID: string(run.UID), Operation: run.Spec.Operation, PlanMode: run.Spec.PlanMode, State: state, Reason: reason, Message: message, Outcome: run.Status.ExecutionOutcome, HasChanges: run.Status.HasChanges, PlanDigest: run.Status.PlanDigest, PlanRef: run.Status.PlanRef, PlanReportRef: run.Status.PlanReportRef, PlanReportDigest: run.Status.PlanReportDigest, EffectivePlanInputDigest: run.Status.EffectivePlanInputDigest, ExecutionContextDigest: run.Spec.ExecutionContextDigest, PlanExpiresAt: run.Status.PlanExpiresAt, PlanCreatedAt: run.Status.PlanCreatedAt, ArtifactsReady: run.Status.ArtifactsReady, EvidenceCaptured: run.Status.EvidenceCaptured, TerminalStartedAt: run.Status.TerminalStartedAt, TerminalFinishedAt: run.Status.TerminalFinishedAt, CreatedAt: run.CreationTimestamp}
+	if run.Spec.Recovery != nil {
+		view.RecoveryOf = run.Spec.Recovery.RunUID
+	}
 	if len(approvals) > 0 {
 		view.Approval = approvalPtr(approvalView(approvals[len(approvals)-1]))
 	}

@@ -170,10 +170,16 @@ must be admitted against the current generation and its own evidence.
 ## Identity and artifact boundaries
 
 The Terraform runner uses the ServiceAccount immutably bound to its
-TerraformRun. InfrastructureExecutionIdentity authorizes infrastructure
-operations. RuntimeTargetIdentity and TargetConnectionProfile select and
-authenticate the Kubernetes client used for runtime reconciliation. These
-identities are never substituted for one another.
+TerraformRun. In Class Mode, the configured name is the base for a physical
+ServiceAccount, Role and RoleBinding scoped to the Environment UID. All three
+carry the Environment as controller owner. The runner Job uses the physical
+name. The Controller verifies the owner and permissions before reconciling
+the Stack. The Environment finalizer retains this identity through its
+own infrastructure deletion and recovery.
+
+InfrastructureExecutionIdentity authorizes infrastructure operations.
+RuntimeTargetIdentity and TargetConnectionProfile select and authenticate
+the Kubernetes client used for runtime reconciliation.
 
 Source closure, variables, backend configuration, and execution identity are
 captured in the effective Plan input. Content digests bind review and execution
@@ -210,8 +216,8 @@ changes retain a form draft.
 
 Kubernetes stores desired state, conditions, execution records, approvals and
 template ConfigMaps. Artifact storage holds source bundles, saved plans, backend
-snapshots and reports in an explicitly configured S3-compatible store. MiniStack
-compatibility is pending actual integration; no endpoint hostname selects credentials.
+snapshots and reports in an explicitly configured S3-compatible store. The
+supplied LocalStack gateway uses fixed routing and explicit dummy credentials.
 The API projects resources and evidence into UI-safe views and does not run a
 second workflow engine or application database.
 
@@ -269,20 +275,24 @@ they are not a complete event audit log.
 | --- | --- |
 | `approvalPolicy: Manual` | Changed plans wait for explicit matching ChangeApproval |
 | `approvalPolicy: Automatic` | Accepted and stored; no automatic approval producer exists. Controllers still require ChangeApproval |
-| `valkeyImage`, Operator image/digest/manifest, network policy profile | Stored configuration; these fields do not automatically generate runtime resources |
-| `dataRetentionPolicy` | Stored configuration; no deletion policy implementation consumes it |
+| Halter application profile | A reviewed manifest Ref, pinned operand image and Retain storage class opt the environment into real Valkey composition |
+| `dataRetentionPolicy: Retain` with Halter | ResourceSet requires a Retain target StorageClass and leaves namespace, claims and volumes outside its pruning inventory |
 | `runtimeObjects` | Supported runtime input after infrastructure/target admission |
 | `PCP_ENABLE_TERRAFORM_EXECUTION=false` | Class/template management works; Runner execution is disabled |
 | `PCP_ENABLE_AWS_EKS=false` | Real AWS EKS target execution is not enabled |
 
 ## Supplied-environment verification boundary
 
-The previous PowerShell/Docker/Kind/LocalStack orchestration is removed.
-The Go suite in `e2e/lifecycle_test.go` consumes supplied kubeconfig/context,
-immutable runner/module identities and explicit MiniStack routes. It restarts
-a dedicated Operator process and observes real Kubernetes Jobs, saved plans,
-approvals and finalization. [The coverage matrix](phase2.5/ACCEPTANCE_COVERAGE_MATRIX.md)
-distinguishes these checks from remaining legacy and two-target requirements.
+The [development harness](development.md) supplies Docker images, dedicated
+Kind contexts and the external LocalStack gateway. On the Windows acceptance
+host, a serial Guard lease binds the dedicated clusters and external emulator.
+The Kind experiment limits ordinary Pod forwarding to its local network,
+the two API routes and the emulator IP and ports. These controls accompany
+the host deny proxy, exact Terraform endpoints and emulator account checks.
+The Go E2E suite consumes
+those dependencies and executes real Jobs, saved plans, approvals and
+finalization. The Kubernetes Controller only needs the supplied APIs and
+execution profile.
 
 Stable deployment uses `config/crd`, `config/rbac` and `config/manager`. Images,
 target kubeconfig, workload credentials, endpoint routes and any custom-port
@@ -306,11 +316,53 @@ Apply restores the verified binary plan and source; it never plans again.
 One deterministic Apply name belongs to each Plan UID. Job creation intent is
 persisted before its create RPC, and completion is restored from verified
 durable terminal evidence. The leader reconstructs existing Job reservations
-before admitting new execution. Complete retained execution snapshots are
+before admitting new execution. Class-based environments receive a Runner
+ServiceAccount and namespace RBAC tied to the Environment UID. Execution checks
+the frozen Runner identity before it uses saved material. Complete retained execution snapshots are
 Operator-owned status JSON decoded as TerraformRunSpec, allowing a subsequent
 convergence to replace the snapshot without weakening TerraformRun spec CEL.
 Prune deletes carry UID/resourceVersion preconditions; unavailable targets
 retain runtime finalizers when owned inventory remains.
+
+## Uncertain-mutation recovery
+
+A misclassified or absent terminal result leaves the original mutation
+classified as uncertain. The controller checks owned Run history through the
+live API before admitting mutations. An operator requests observation by
+original Run UID while deletion and runtime fencing remain active. The original
+Job must be terminal with its Run/Job ownership intact. Once runtime pruning
+settles, the Controller issues a fresh plan in the same backend and workspace
+from the frozen source and inputs. An independent ChangeApproval binds the
+new binary plan and its observation report.
+
+A Runner compares the approved state stamp and owned S3 resource scope before
+the saved apply, then proves absence after completion. Recovery of an
+already-completed Destroy still goes through a separately approved NoChange
+Plan. Unsupported inventories, lost lineage, missing Job identity and out-of-state
+resources remain fenced. Completion is tied to the exact InfraStack spec
+through its Kubernetes deletion transition. [Deployment workflow](deployment.md)
+
+## Halter application ownership
+
+An enrolled target runs the [pinned Halter operator](../config/halter/release.json)
+under its own deployment and RBAC. KPCP's ResourceSet owns the composed domain
+CR and maintains its target UID, resource UID and ownership in inventory.
+A journal records intended prunable objects before remote writes and resolves
+any matching observed object before cleanup. KPCP periodically reconciles
+status from the target. The small upstream compatibility patch only publishes
+current-generation domain health after full convergence. Application health
+depends on upstream slot balance, ready membership, replication and completed
+rollouts. StatefulSets, Pods and storage remain Halter/Kubernetes resources.
+
+ResourceSet creates new named resources with a create-only operation. Before
+applying to an existing owned object, it moves the matching manager's creation
+entry to server-side Apply with a resource-version precondition. Ownership of
+fields managed by other controllers is preserved and their changes can still
+return a conflict. [Kubernetes field management](https://kubernetes.io/docs/reference/using-api/server-side-apply/#field-management)
+
+The local acceptance target imports the published Linux amd64 Valkey and
+exporter manifests before it runs the application. The exporter template tag
+resolves to the reviewed digest in each target node's runtime cache.
 
 ## Source map
 

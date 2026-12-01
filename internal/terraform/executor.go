@@ -54,6 +54,8 @@ type Request struct {
 	LockTimeout                    time.Duration
 	Parallelism                    *int32
 	InfrastructureExecutionRoleARN string
+	RecordState                    bool
+	CheckState                     func(context.Context, ObservedState) error
 }
 
 type PlanOutcome string
@@ -71,9 +73,11 @@ type PlanResult struct {
 	Stderr     string
 	PlanPath   string
 	HasChanges bool
+	State      StateStamp
 }
 
 type ApplyResult struct {
+	Invoked   bool
 	Succeeded bool
 	ExitCode  int
 	Stdout    string
@@ -124,8 +128,20 @@ func (e Executor) Plan(ctx context.Context, request Request) (PlanResult, error)
 	if err := e.init(ctx, request, true); err != nil {
 		return PlanResult{}, err
 	}
-	if err := e.selectWorkspace(ctx, request, true); err != nil {
+	if err := e.selectWorkspace(ctx, request, request.CheckState == nil); err != nil {
 		return PlanResult{}, err
+	}
+	var state ObservedState
+	if request.RecordState || request.CheckState != nil {
+		state, err = e.ReadState(ctx, request.WorkingDir)
+		if err != nil {
+			return PlanResult{}, err
+		}
+		if request.CheckState != nil {
+			if err := request.CheckState(ctx, state); err != nil {
+				return PlanResult{}, err
+			}
+		}
 	}
 
 	args := []string{"plan", "-input=false", "-no-color", "-detailed-exitcode", "-out", request.PlanPath}
@@ -150,8 +166,20 @@ func (e Executor) Plan(ctx context.Context, request Request) (PlanResult, error)
 	default:
 		return PlanResult{Outcome: outcome, ExitCode: result.ExitCode, Stdout: result.Stdout, Stderr: result.Stderr, PlanPath: request.PlanPath}, fmt.Errorf("terraform plan failed with exit code %d", result.ExitCode)
 	}
+	if request.RecordState || request.CheckState != nil {
+		after, err := e.ReadState(ctx, request.WorkingDir)
+		if err != nil || after.Stamp != state.Stamp {
+			return PlanResult{}, fmt.Errorf("backend state changed while the Plan was being prepared")
+		}
+		if request.CheckState != nil {
+			if err := request.CheckState(ctx, after); err != nil {
+				return PlanResult{}, err
+			}
+		}
+	}
 	return PlanResult{
 		Outcome:    outcome,
+		State:      state.Stamp,
 		ExitCode:   result.ExitCode,
 		Stdout:     result.Stdout,
 		Stderr:     result.Stderr,
@@ -176,8 +204,17 @@ func (e Executor) Apply(ctx context.Context, request Request) (ApplyResult, erro
 	// part of the source bundle. Recreate the named remote workspace when a
 	// clean Apply Pod does not see it yet; the saved plan remains the only
 	// mutation input and no re-plan is performed.
-	if err := e.selectWorkspace(ctx, request, true); err != nil {
+	if err := e.selectWorkspace(ctx, request, request.CheckState == nil); err != nil {
 		return ApplyResult{}, err
+	}
+	if request.CheckState != nil {
+		state, err := e.ReadState(ctx, request.WorkingDir)
+		if err != nil {
+			return ApplyResult{}, err
+		}
+		if err := request.CheckState(ctx, state); err != nil {
+			return ApplyResult{}, err
+		}
 	}
 
 	args := []string{"apply", "-input=false", "-no-color"}
@@ -186,7 +223,7 @@ func (e Executor) Apply(ctx context.Context, request Request) (ApplyResult, erro
 	args = append(args, request.PlanPath)
 	result, err := e.run(ctx, request.WorkingDir, args...)
 	if err != nil {
-		return ApplyResult{}, err
+		return ApplyResult{Invoked: true}, err
 	}
 	if result.ExitCode != 0 {
 		detail := strings.TrimSpace(result.Stderr)
@@ -194,11 +231,11 @@ func (e Executor) Apply(ctx context.Context, request Request) (ApplyResult, erro
 			detail = strings.TrimSpace(result.Stdout)
 		}
 		if detail == "" {
-			return ApplyResult{ExitCode: result.ExitCode, Stdout: result.Stdout, Stderr: result.Stderr}, fmt.Errorf("terraform apply failed with exit code %d", result.ExitCode)
+			return ApplyResult{Invoked: true, ExitCode: result.ExitCode, Stdout: result.Stdout, Stderr: result.Stderr}, fmt.Errorf("terraform apply failed with exit code %d", result.ExitCode)
 		}
-		return ApplyResult{ExitCode: result.ExitCode, Stdout: result.Stdout, Stderr: result.Stderr}, fmt.Errorf("terraform apply failed with exit code %d: %s", result.ExitCode, detail)
+		return ApplyResult{Invoked: true, ExitCode: result.ExitCode, Stdout: result.Stdout, Stderr: result.Stderr}, fmt.Errorf("terraform apply failed with exit code %d: %s", result.ExitCode, detail)
 	}
-	return ApplyResult{Succeeded: true, ExitCode: 0, Stdout: result.Stdout, Stderr: result.Stderr}, nil
+	return ApplyResult{Invoked: true, Succeeded: true, ExitCode: 0, Stdout: result.Stdout, Stderr: result.Stderr}, nil
 }
 
 // prepareExecutionIdentity validates the role passed to a fixed module input.

@@ -85,7 +85,7 @@ func main() {
 		os.Exit(1)
 	}
 
-	if err := (&controller.PlatformEnvironmentReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme()}).SetupWithManager(mgr); err != nil {
+	if err := (&controller.PlatformEnvironmentReconciler{Client: mgr.GetClient(), APIReader: mgr.GetAPIReader(), Scheme: mgr.GetScheme()}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "unable to create PlatformEnvironment controller")
 		os.Exit(1)
 	}
@@ -93,11 +93,12 @@ func main() {
 		setupLog.Error(err, "unable to create EnvironmentClass controller")
 		os.Exit(1)
 	}
-	if err := (&controller.InfraStackReconciler{Client: mgr.GetClient(), Scheme: mgr.GetScheme(), ArtifactEndpoint: os.Getenv("PCP_ARTIFACT_ENDPOINT"), ArtifactRegion: os.Getenv("PCP_ARTIFACT_REGION"), ArtifactBucket: os.Getenv("PCP_ARTIFACT_BUCKET"), ArtifactKMSKeyID: os.Getenv("PCP_ARTIFACT_KMS_KEY_ID"), TargetVerifier: targetVerifier}).SetupWithManager(mgr); err != nil {
+	if err := (&controller.InfraStackReconciler{Client: mgr.GetClient(), APIReader: mgr.GetAPIReader(), Scheme: mgr.GetScheme(), ArtifactEndpoint: os.Getenv("PCP_ARTIFACT_ENDPOINT"), ArtifactRegion: os.Getenv("PCP_ARTIFACT_REGION"), ArtifactBucket: os.Getenv("PCP_ARTIFACT_BUCKET"), ArtifactKMSKeyID: os.Getenv("PCP_ARTIFACT_KMS_KEY_ID"), TargetVerifier: targetVerifier}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "unable to create InfraStack controller")
 		os.Exit(1)
 	}
 	if err := (&controller.TerraformRunReconciler{
+		APIReader:        mgr.GetAPIReader(),
 		Client:           mgr.GetClient(),
 		Scheme:           mgr.GetScheme(),
 		ExecutionEnabled: strings.EqualFold(os.Getenv("PCP_ENABLE_TERRAFORM_EXECUTION"), "true"),

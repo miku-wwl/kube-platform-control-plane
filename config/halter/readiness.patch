@@ -1,0 +1,326 @@
+--- a/internal/controller/valkeycluster_controller.go
++++ b/internal/controller/valkeycluster_controller.go
+@@ -105,7 +105,7 @@
+ //
+ // For more details, check Reconcile and its Result here:
+ // - https://pkg.go.dev/sigs.k8s.io/controller-runtime@v0.19.0/pkg/reconcile
+-func (r *ValkeyClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
++func (r *ValkeyClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request) (result ctrl.Result, reconcileErr error) {
+ 	log := log.FromContext(ctx)
+ 
+ 	// Fetch the ValkeyCluster instance
+@@ -124,6 +124,17 @@
+ 		log.Error(err, "Failed to get valkeyCluster")
+ 		return ctrl.Result{}, err
+ 	}
++
++	uid, generation := valkeyCluster.UID, valkeyCluster.Generation
++	ready := false
++	defer func() {
++		if ctx.Err() != nil || !valkeyCluster.DeletionTimestamp.IsZero() {
++			return
++		}
++		if err := r.publishKPCPReady(ctx, req.NamespacedName, uid, generation, ready); err != nil && reconcileErr == nil {
++			reconcileErr = err
++		}
++	}()
+ 
+ 	// Let's just set the status as Unknown when no status is available
+ 	if valkeyCluster.Status.Conditions == nil || len(valkeyCluster.Status.Conditions) == 0 {
+@@ -775,9 +786,41 @@
+ 		return *res, nil
+ 	}
+ 
++	if valkeyCluster.UID == uid && valkeyCluster.Generation == generation && isAvailable {
++		ready, err = r.isValkeyClusterHealthy(ctx, valkeyCluster)
++		if err != nil {
++			return ctrl.Result{}, err
++		}
++	}
++
+ 	// Requeue periodically so disk usage keeps being monitored while the
+ 	// cluster is otherwise stable.
+ 	return ctrl.Result{RequeueAfter: diskUsagePollInterval}, nil
++}
++
++func (r *ValkeyClusterReconciler) publishKPCPReady(ctx context.Context, key types.NamespacedName, uid types.UID, generation int64, ready bool) error {
++	live := &cachev1alpha1.ValkeyCluster{}
++	if err := r.Get(ctx, key, live); err != nil {
++		return client.IgnoreNotFound(err)
++	}
++	if live.UID != uid || live.Generation != generation || !live.DeletionTimestamp.IsZero() {
++		return nil
++	}
++	condition := metav1.Condition{
++		Type: "KPCPReady", ObservedGeneration: generation,
++		Status: metav1.ConditionFalse, Reason: "Reconciling",
++		Message: "The current topology, health or rollout has not converged.",
++	}
++	if ready {
++		condition.Status = metav1.ConditionTrue
++		condition.Reason = "Converged"
++		condition.Message = "The current topology, health and rollout have converged."
++	}
++	before := live.DeepCopy()
++	if !meta.SetStatusCondition(&live.Status.Conditions, condition) {
++		return nil
++	}
++	return r.Status().Patch(ctx, live, client.MergeFromWithOptions(before, client.MergeFromWithOptimisticLock{}))
+ }
+ 
+ // meetClusterNodes sends CLUSTER MEET from each node to every node missing
+--- a/internal/controller/valkeycluster_controller_statefulset.go
++++ b/internal/controller/valkeycluster_controller_statefulset.go
+@@ -3,11 +3,13 @@
+ import (
+ 	"context"
+ 	"fmt"
++	"reflect"
+ 	"sort"
+ 	"time"
+ 
+ 	"github.com/google/go-cmp/cmp"
+ 	cachev1alpha1 "github.com/halter/valkey-cluster-operator/api/v1alpha1"
++	internalValkey "github.com/halter/valkey-cluster-operator/internal/controller/valkey"
+ 	appsv1 "k8s.io/api/apps/v1"
+ 	corev1 "k8s.io/api/core/v1"
+ 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+@@ -45,6 +47,10 @@
+ 
+ // statefulSet returns a ValkeyCluster StatefulSet object
+ func (r *ValkeyClusterReconciler) statefulSet(name string, size int32, valkeyCluster *cachev1alpha1.ValkeyCluster) *appsv1.StatefulSet {
++	var resources corev1.ResourceRequirements
++	if valkeyCluster.Spec.Resources != nil {
++		resources = *valkeyCluster.Spec.Resources
++	}
+ 	ls := labelsForValkeyCluster(valkeyCluster.Name)
+ 	ls["statefulset.kubernetes.io/sts-name"] = name
+ 
+@@ -104,7 +110,7 @@
+ 							Image:           valkeyCluster.Spec.Image,
+ 							Name:            "valkey-cluster-node",
+ 							ImagePullPolicy: corev1.PullIfNotPresent,
+-							Resources:       *valkeyCluster.Spec.Resources,
++							Resources:       resources,
+ 
+ 							// Ensure restrictive context for the container
+ 							// More info: https://kubernetes.io/docs/concepts/security/pod-security-standards/#restricted
+@@ -438,70 +444,72 @@
+ 			return r.shrinkShard(ctx, valkeyCluster, found)
+ 		}
+ 
+-		foundResources := found.Spec.Template.Spec.Containers[0].Resources
+-		log.Info(fmt.Sprintf("StatefulSet resources: %v", foundResources))
+-
+-		foundRequests := foundResources.Requests
+-		foundLimits := foundResources.Limits
+-
+-		if foundRequests == nil || foundLimits == nil {
+-			err := r.updateStatefulSet(ctx, valkeyCluster.Namespace, stsName, func(ss *appsv1.StatefulSet) *appsv1.StatefulSet {
+-				ss.Spec.Template.Spec.Containers[0].Resources.Requests = valkeyCluster.Spec.Resources.Requests
+-				ss.Spec.Template.Spec.Containers[0].Resources.Limits = valkeyCluster.Spec.Resources.Limits
+-				return ss
+-			})
+-			if err != nil {
+-				log.Error(err, fmt.Sprintf("Failed to update statefulset %s/%s requests and limits", valkeyCluster.Namespace, stsName))
+-				return &ctrl.Result{}, err
+-			}
+-			r.Recorder.Event(valkeyCluster, "Normal", "Updated",
+-				fmt.Sprintf("StatefulSet resources requests %s/%s is updated", found.Namespace, found.Name))
+-			return &ctrl.Result{Requeue: true}, nil
+-		} else {
+-			// for now, we only implement scaling up of CPU and memory
+-			requestOrLimitChange := false
+-			var cpuRequest, memoryRequest, cpuLimit, memoryLimit resource.Quantity
+-			if foundRequests.Cpu().Cmp(*valkeyCluster.Spec.Resources.Requests.Cpu()) == -1 {
+-				requestOrLimitChange = true
+-				cpuRequest = *valkeyCluster.Spec.Resources.Requests.Cpu()
+-			} else {
+-				cpuRequest = *foundRequests.Cpu()
+-			}
+-			if foundRequests.Memory().Cmp(*valkeyCluster.Spec.Resources.Requests.Memory()) == -1 {
+-				requestOrLimitChange = true
+-				memoryRequest = *valkeyCluster.Spec.Resources.Requests.Memory()
+-			} else {
+-				memoryRequest = *foundRequests.Memory()
+-			}
+-			if foundLimits.Cpu().Cmp(*valkeyCluster.Spec.Resources.Limits.Cpu()) == -1 {
+-				requestOrLimitChange = true
+-				cpuLimit = *valkeyCluster.Spec.Resources.Limits.Cpu()
+-			} else {
+-				cpuLimit = *foundLimits.Cpu()
+-			}
+-			if foundLimits.Memory().Cmp(*valkeyCluster.Spec.Resources.Limits.Memory()) == -1 {
+-				requestOrLimitChange = true
+-				memoryLimit = *valkeyCluster.Spec.Resources.Limits.Memory()
+-			} else {
+-				memoryLimit = *foundLimits.Memory()
+-			}
+-			if requestOrLimitChange {
++		if valkeyCluster.Spec.Resources != nil {
++			foundResources := found.Spec.Template.Spec.Containers[0].Resources
++			log.Info(fmt.Sprintf("StatefulSet resources: %v", foundResources))
++
++			foundRequests := foundResources.Requests
++			foundLimits := foundResources.Limits
++
++			if (foundRequests == nil || foundLimits == nil) && !reflect.DeepEqual(foundResources, *valkeyCluster.Spec.Resources) {
+ 				err := r.updateStatefulSet(ctx, valkeyCluster.Namespace, stsName, func(ss *appsv1.StatefulSet) *appsv1.StatefulSet {
+-					ss.Spec.Template.Spec.Containers[0].Resources.Requests = corev1.ResourceList{
+-						corev1.ResourceCPU:    cpuRequest,
+-						corev1.ResourceMemory: memoryRequest,
+-					}
+-					ss.Spec.Template.Spec.Containers[0].Resources.Limits = corev1.ResourceList{
+-						corev1.ResourceCPU:    cpuLimit,
+-						corev1.ResourceMemory: memoryLimit,
+-					}
++					ss.Spec.Template.Spec.Containers[0].Resources.Requests = valkeyCluster.Spec.Resources.Requests
++					ss.Spec.Template.Spec.Containers[0].Resources.Limits = valkeyCluster.Spec.Resources.Limits
+ 					return ss
+ 				})
+ 				if err != nil {
+ 					log.Error(err, fmt.Sprintf("Failed to update statefulset %s/%s requests and limits", valkeyCluster.Namespace, stsName))
+ 					return &ctrl.Result{}, err
+ 				}
++				r.Recorder.Event(valkeyCluster, "Normal", "Updated",
++					fmt.Sprintf("StatefulSet resources requests %s/%s is updated", found.Namespace, found.Name))
+ 				return &ctrl.Result{Requeue: true}, nil
++			} else {
++				// for now, we only implement scaling up of CPU and memory
++				requestOrLimitChange := false
++				var cpuRequest, memoryRequest, cpuLimit, memoryLimit resource.Quantity
++				if foundRequests.Cpu().Cmp(*valkeyCluster.Spec.Resources.Requests.Cpu()) == -1 {
++					requestOrLimitChange = true
++					cpuRequest = *valkeyCluster.Spec.Resources.Requests.Cpu()
++				} else {
++					cpuRequest = *foundRequests.Cpu()
++				}
++				if foundRequests.Memory().Cmp(*valkeyCluster.Spec.Resources.Requests.Memory()) == -1 {
++					requestOrLimitChange = true
++					memoryRequest = *valkeyCluster.Spec.Resources.Requests.Memory()
++				} else {
++					memoryRequest = *foundRequests.Memory()
++				}
++				if foundLimits.Cpu().Cmp(*valkeyCluster.Spec.Resources.Limits.Cpu()) == -1 {
++					requestOrLimitChange = true
++					cpuLimit = *valkeyCluster.Spec.Resources.Limits.Cpu()
++				} else {
++					cpuLimit = *foundLimits.Cpu()
++				}
++				if foundLimits.Memory().Cmp(*valkeyCluster.Spec.Resources.Limits.Memory()) == -1 {
++					requestOrLimitChange = true
++					memoryLimit = *valkeyCluster.Spec.Resources.Limits.Memory()
++				} else {
++					memoryLimit = *foundLimits.Memory()
++				}
++				if requestOrLimitChange {
++					err := r.updateStatefulSet(ctx, valkeyCluster.Namespace, stsName, func(ss *appsv1.StatefulSet) *appsv1.StatefulSet {
++						ss.Spec.Template.Spec.Containers[0].Resources.Requests = corev1.ResourceList{
++							corev1.ResourceCPU:    cpuRequest,
++							corev1.ResourceMemory: memoryRequest,
++						}
++						ss.Spec.Template.Spec.Containers[0].Resources.Limits = corev1.ResourceList{
++							corev1.ResourceCPU:    cpuLimit,
++							corev1.ResourceMemory: memoryLimit,
++						}
++						return ss
++					})
++					if err != nil {
++						log.Error(err, fmt.Sprintf("Failed to update statefulset %s/%s requests and limits", valkeyCluster.Namespace, stsName))
++						return &ctrl.Result{}, err
++					}
++					return &ctrl.Result{Requeue: true}, nil
++				}
+ 			}
+ 		}
+ 
+@@ -679,8 +687,8 @@
+ }
+ 
+ // deleteOnePodHealthGated deletes at most one pod per call: the first of the
+-// given pods after sorting by name descending, so replicas (higher ordinals)
+-// restart before primaries. The deletion is gated on full cluster health —
++// given pods after sorting by name descending. Transfer a live primary role
++// before deleting its pod. The deletion is gated on full cluster health —
+ // all pods Running/Ready, cluster_state:ok, and replicas caught up — and the
+ // caller is requeued to re-derive the remaining work on the next reconcile.
+ // scope is an optional suffix for event messages (e.g. " in shard x").
+@@ -702,17 +710,28 @@
+ 		return &ctrl.Result{RequeueAfter: 30 * time.Second}, nil
+ 	}
+ 
+-	// Delete replicas before primaries: higher ordinal name = replica, lower = primary.
++	// Pick the next ordinal deterministically and use the live cluster role.
+ 	sort.Slice(pods, func(i, j int) bool {
+ 		return pods[i].Name > pods[j].Name
+ 	})
+ 	podToDelete := pods[0]
++	if valkeyCluster.Spec.Replicas > 0 {
++		pending, err := r.prepareRollingPod(ctx, valkeyCluster, podToDelete.Name)
++		if err != nil {
++			return nil, err
++		}
++		if pending {
++			return &ctrl.Result{RequeueAfter: 15 * time.Second}, nil
++		}
++	}
+ 	logger.Info("Deleting pod",
+ 		"action", action,
+ 		"pod", podToDelete.Name,
+ 		"remainingAfterDeletion", len(pods)-1,
+ 	)
+-	if err := r.Delete(ctx, &podToDelete); err != nil && !apierrors.IsNotFound(err) {
++	uid, resourceVersion := podToDelete.UID, podToDelete.ResourceVersion
++	preconditions := client.Preconditions{UID: &uid, ResourceVersion: &resourceVersion}
++	if err := r.Delete(ctx, &podToDelete, preconditions); err != nil && !apierrors.IsNotFound(err) {
+ 		logger.Error(err, "Failed to delete pod", "action", action, "pod", podToDelete.Name)
+ 		return nil, err
+ 	}
+@@ -721,3 +740,47 @@
+ 
+ 	return &ctrl.Result{RequeueAfter: 15 * time.Second}, nil
+ }
++
++// prepareRollingPod waits for a safe live role before stopping a replicated
++// member. A StatefulSet ordinal does not identify the current primary.
++func (r *ValkeyClusterReconciler) prepareRollingPod(ctx context.Context, cluster *cachev1alpha1.ValkeyCluster, name string) (bool, error) {
++	nodes, err := r.buildClusterNodes(ctx, cluster)
++	if err != nil {
++		return true, err
++	}
++	var selected *internalValkey.ClusterNode
++	for _, node := range nodes {
++		if node.Pod == name {
++			selected = node
++			break
++		}
++	}
++	if selected == nil || selected.ID == "" {
++		return true, nil
++	}
++	if !selected.IsMaster() {
++		return selected.MasterNodeID == "" || selected.MasterNodeID == "-", nil
++	}
++
++	var replica *internalValkey.ClusterNode
++	for _, node := range nodes {
++		if !node.IsMaster() && node.MasterNodeID == selected.ID && node.IP != "" &&
++			(replica == nil || node.Pod < replica.Pod) {
++			replica = node
++		}
++	}
++	if replica == nil {
++		return true, nil
++	}
++	peer, err := r.NewValkeyClient(ctx, cluster, replica.IP, VALKEY_PORT)
++	if err != nil {
++		return true, err
++	}
++	defer peer.Close()
++	if err := peer.Do(ctx, peer.B().ClusterFailover().Build()).Error(); err != nil {
++		return true, fmt.Errorf("planned rollout handoff from %s to %s: %w", selected.Pod, replica.Pod, err)
++	}
++	r.Recorder.Event(cluster, "Normal", "PlannedRolloutFailover",
++		fmt.Sprintf("Requested planned handoff from %s to %s before pod replacement", selected.Pod, replica.Pod))
++	return true, nil
++}

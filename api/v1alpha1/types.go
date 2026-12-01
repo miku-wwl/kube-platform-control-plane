@@ -127,7 +127,9 @@ type RuntimeProfileSpec struct {
 	// +kubebuilder:validation:XValidation:rule="self == oldSelf",message="EnvironmentClass runtime profile is immutable"
 	OperatorManifestRef string `json:"operatorManifestRef,omitempty"`
 	// +kubebuilder:validation:XValidation:rule="self == oldSelf",message="EnvironmentClass runtime profile is immutable"
-	ValkeyImage string `json:"valkeyImage,omitempty"`
+	ValkeyImage        string `json:"valkeyImage,omitempty"`
+	ValkeyStorageClass string `json:"valkeyStorageClass,omitempty"`
+	ValkeyStorageSize  string `json:"valkeyStorageSize,omitempty"`
 	// +kubebuilder:validation:XValidation:rule="self == oldSelf",message="EnvironmentClass runtime profile is immutable"
 	NetworkPolicyProfile string `json:"networkPolicyProfile,omitempty"`
 	// +kubebuilder:validation:XValidation:rule="self == oldSelf",message="EnvironmentClass runtime profile is immutable"
@@ -299,6 +301,7 @@ const (
 )
 
 type InfraStackStatus struct {
+	RemovalSpecDigest                 string                       `json:"removalSpecDigest,omitempty"`
 	ObservedGeneration                int64                        `json:"observedGeneration,omitempty"`
 	Conditions                        []metav1.Condition           `json:"conditions,omitempty"`
 	LatestPlanRunRef                  *corev1.LocalObjectReference `json:"latestPlanRunRef,omitempty"`
@@ -355,6 +358,7 @@ type TerraformRun struct {
 
 // +kubebuilder:validation:XValidation:rule="self == oldSelf",message="TerraformRun spec is immutable"
 type TerraformRunSpec struct {
+	Recovery                        *RecoverySource               `json:"recovery,omitempty"`
 	ExecutionProfile                *ExecutionProfile             `json:"executionProfile,omitempty"`
 	Inputs                          map[string]string             `json:"inputs,omitempty"`
 	StackRef                        corev1.LocalObjectReference   `json:"stackRef"`
@@ -405,6 +409,22 @@ type TerraformRunSpec struct {
 	MaxConcurrentApplies                  int32                        `json:"maxConcurrentApplies,omitempty"`
 }
 
+// RecoverySource binds the new observation to an unsettled execution and its retained Plan report.
+type RecoverySource struct {
+	RunUID       string `json:"runUID"`
+	JobUID       string `json:"jobUID"`
+	PlanUID      string `json:"planUID"`
+	ReportDigest string `json:"reportDigest"`
+	Request      string `json:"request"`
+}
+
+// RequiresApproval includes recovery closure when Terraform observes no
+// changes. Recovery is still a separate decision bound to the saved Plan.
+func (r *TerraformRun) RequiresApproval() bool {
+	return r.Spec.Operation == "Plan" && (r.Status.ExecutionOutcome == "ChangesPresent" && r.Status.HasChanges ||
+		r.Spec.Recovery != nil && r.Status.ExecutionOutcome == "NoChange")
+}
+
 // ExecutionProfile explicitly authorizes an emulator and a namespace-local
 // credential Secret. CredentialsIdentity is resolved by the Operator, not a key.
 type ExecutionProfile struct {
@@ -429,6 +449,7 @@ type PlanRunSourceSpec struct {
 }
 
 type TerraformRunStatus struct {
+	RecoveryVerified            bool                         `json:"recoveryVerified,omitempty"`
 	ObservedGeneration          int64                        `json:"observedGeneration,omitempty"`
 	Conditions                  []metav1.Condition           `json:"conditions,omitempty"`
 	JobRef                      *corev1.LocalObjectReference `json:"jobRef,omitempty"`
@@ -518,6 +539,7 @@ type ResourceSetStatus struct {
 	Conditions             []metav1.Condition    `json:"conditions,omitempty"`
 	TargetIdentityDigest   string                `json:"targetIdentityDigest,omitempty"`
 	Inventory              []InventoryItemStatus `json:"inventory,omitempty"`
+	PendingInventory       []InventoryItemStatus `json:"pendingInventory,omitempty"`
 	InventoryItems         int32                 `json:"inventoryItems,omitempty"`
 	InventoryLimitExceeded bool                  `json:"inventoryLimitExceeded,omitempty"`
 	RuntimeCleanupSkipped  bool                  `json:"runtimeCleanupSkipped,omitempty"`

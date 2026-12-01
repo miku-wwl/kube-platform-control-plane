@@ -19,10 +19,13 @@ import (
 const (
 	SourceGitCommit      = "GitCommit"
 	SourceRetainedBundle = "RetainedBundle"
-	DefaultGitImage      = "alpine/git:2.45.2"
+	DefaultGitImage      = "alpine/git:2.45.2@sha256:16ad8e788e1d3b0c30f18da8dde5c0ace3b187445a62d8af893b003ca1e70592"
 )
 
 type JobRequest struct {
+	Recovery                       *platform.RecoverySource
+	PlanReportRef                  string
+	PlanReportDigest               string
 	ExecutionProfile               *platform.ExecutionProfile
 	Inputs                         map[string]string
 	Name                           string
@@ -166,6 +169,16 @@ func BuildJob(request JobRequest) (*batchv1.Job, error) {
 	}
 	if request.PlanRef != "" {
 		args = append(args, "--plan-ref="+request.PlanRef, "--plan-digest="+request.PlanDigest)
+	}
+	if request.Recovery != nil {
+		payload, err := json.Marshal(request.Recovery)
+		if err != nil {
+			return nil, err
+		}
+		args = append(args, "--recovery-source="+string(payload))
+		if request.Operation == "Apply" {
+			args = append(args, "--plan-report-ref="+request.PlanReportRef, "--plan-report-digest="+request.PlanReportDigest)
+		}
 	}
 	if request.TargetDiscoveryRef != "" {
 		args = append(args, "--target-discovery-ref="+request.TargetDiscoveryRef, "--target-discovery-digest="+request.TargetDiscoveryDigest)

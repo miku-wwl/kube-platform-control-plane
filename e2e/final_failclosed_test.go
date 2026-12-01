@@ -65,6 +65,31 @@ func (h *finalSafetyHarness) jobTrace(t *testing.T, job batchv1.Job) map[string]
 	return map[string]any{"job": job, "pods": pods, "logs": logs}
 }
 
+func (h *finalSafetyHarness) currentControllerLogs(t *testing.T) (string, error) {
+	if h.cfg.ControllerImage == "" {
+		body, err := os.ReadFile(h.controllerLog)
+		return string(body), err
+	}
+	pods := h.managementKube(t).CoreV1().Pods(h.namespace)
+	list, err := pods.List(h.ctx, metav1.ListOptions{LabelSelector: "app.kubernetes.io/name=" + h.namespace + "-controller"})
+	if err != nil {
+		return "", err
+	}
+	var found strings.Builder
+	var tail int64 = 80
+	for _, pod := range list.Items {
+		if pod.Status.Phase != corev1.PodRunning {
+			continue
+		}
+		raw, err := pods.GetLogs(pod.Name, &corev1.PodLogOptions{Container: "manager", TailLines: &tail}).DoRaw(h.ctx)
+		if err == nil {
+			found.Write(raw)
+			found.WriteByte('\n')
+		}
+	}
+	return found.String(), nil
+}
+
 func (h *finalSafetyHarness) wrongAccount(t *testing.T) {
 	secret := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "e-wrong-account", Namespace: h.namespace}, Data: map[string][]byte{"AWS_ACCESS_KEY_ID": []byte("111111111111"), "AWS_SECRET_ACCESS_KEY": []byte("test")}}
 	if err := h.kube.Create(h.ctx, secret); err != nil {
@@ -73,11 +98,11 @@ func (h *finalSafetyHarness) wrongAccount(t *testing.T) {
 	stack := h.createStack(t, "e-account", func(s *platform.InfraStack) { s.Spec.ExecutionProfile.CredentialsSecretRef.Name = secret.Name })
 	var diagnostic string
 	h.await(t, "controller rejects dummy wrong-account credentials", func() (bool, error) {
-		body, err := os.ReadFile(h.controllerLog)
+		output, err := h.currentControllerLogs(t)
 		if err != nil {
 			return false, err
 		}
-		for _, line := range strings.Split(string(body), "\n") {
+		for _, line := range strings.Split(output, "\n") {
 			if strings.Contains(line, "e-account") && strings.Contains(line, "emulator credential account/identity mismatch") {
 				diagnostic = line
 				return true, nil
@@ -199,11 +224,11 @@ func (h *finalSafetyHarness) foreignJob(t *testing.T) {
 	if baseline.UID == "" {
 		t.Fatal("real baseline Plan is required")
 	}
-	h.stop()
+	h.stop(t)
 	paused := true
 	defer func() {
 		if paused {
-			h.start()
+			h.start(t)
 		}
 	}()
 	run := &platform.TerraformRun{ObjectMeta: metav1.ObjectMeta{Name: "e-foreign-plan", Namespace: h.namespace}, Spec: *baseline.Spec.DeepCopy()}
@@ -217,7 +242,28 @@ func (h *finalSafetyHarness) foreignJob(t *testing.T) {
 		t.Fatal(err)
 	}
 	controller := true
-	job := &batchv1.Job{ObjectMeta: metav1.ObjectMeta{Name: run.Name, Namespace: h.namespace, Labels: map[string]string{"platform.example.io/terraform-run-uid": string(run.UID)}, OwnerReferences: []metav1.OwnerReference{{APIVersion: "v1", Kind: "ConfigMap", Name: owner.Name, UID: owner.UID, Controller: &controller}}}, Spec: batchv1.JobSpec{Template: corev1.PodTemplateSpec{Spec: corev1.PodSpec{RestartPolicy: corev1.RestartPolicyNever, AutomountServiceAccountToken: new(bool), Containers: []corev1.Container{{Name: "foreign", Image: "docker.io/library/busybox@sha256:73aaf090f3d85aa34ee199857f03fa3a95c8ede2ffd4cc2cdb5b94e566b11662", ImagePullPolicy: corev1.PullNever, Command: []string{"/bin/sh", "-c", "echo OWNED_FOREIGN_JOB_FIXTURE"}}}}}}}
+	image := h.cfg.FinalSafetyForeignJobImage
+	if image == "" {
+		image = "docker.io/library/busybox@sha256:73aaf090f3d85aa34ee199857f03fa3a95c8ede2ffd4cc2cdb5b94e566b11662"
+	}
+	if !strings.Contains(image, "@sha256:") {
+		t.Fatal("the foreign Job fixture requires a preloaded immutable image")
+	}
+	var deadline int64 = 60
+	job := &batchv1.Job{
+		ObjectMeta: metav1.ObjectMeta{Name: run.Name, Namespace: h.namespace,
+			Labels:          map[string]string{"platform.example.io/terraform-run-uid": string(run.UID)},
+			OwnerReferences: []metav1.OwnerReference{{APIVersion: "v1", Kind: "ConfigMap", Name: owner.Name, UID: owner.UID, Controller: &controller}},
+		},
+		Spec: batchv1.JobSpec{
+			ActiveDeadlineSeconds: &deadline,
+			Template: corev1.PodTemplateSpec{Spec: corev1.PodSpec{
+				RestartPolicy: corev1.RestartPolicyNever, AutomountServiceAccountToken: new(bool),
+				Containers: []corev1.Container{{Name: "foreign", Image: image, ImagePullPolicy: corev1.PullNever,
+					Command: []string{"/bin/sh", "-c", "echo OWNED_FOREIGN_JOB_FIXTURE"}}},
+			}},
+		},
+	}
 	if err := h.kube.Create(h.ctx, job); err != nil {
 		t.Fatal(err)
 	}
@@ -225,10 +271,13 @@ func (h *finalSafetyHarness) foreignJob(t *testing.T) {
 		if err := h.kube.Get(h.ctx, client.ObjectKeyFromObject(job), job); err != nil {
 			return false, err
 		}
+		if job.Status.Failed > 0 {
+			return false, fmt.Errorf("the owned echo Job did not execute successfully")
+		}
 		return job.Status.Succeeded == 1, nil
 	})
 	originalJob := job.DeepCopy()
-	h.start()
+	h.start(t)
 	paused = false
 	h.await(t, "controller refuses a completed foreign Job", func() (bool, error) {
 		if err := h.kube.Get(h.ctx, client.ObjectKeyFromObject(run), run); err != nil {

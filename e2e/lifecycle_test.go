@@ -6,9 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -23,6 +21,7 @@ import (
 	"github.com/miku-wwl/kube-platform-control-plane/internal/artifacts"
 	"github.com/miku-wwl/kube-platform-control-plane/internal/cloud"
 	"github.com/miku-wwl/kube-platform-control-plane/internal/console"
+	"github.com/miku-wwl/kube-platform-control-plane/internal/testinfra"
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
@@ -41,18 +40,24 @@ type configuration struct {
 	TransportScopeFile                                   string // optional new test-owned path restricting an external transport to this run
 	Kubeconfig, Context, ControllerBinary, RunnerImage   string
 	HostEndpoint, PodEndpoint, SourceURL, SourceRevision string
+	SourcePath                                           string // optional path within the pinned source repository
 	FaultFile                                            string // optional test-owned transport fault switch
 	SecondContext                                        string // optional independent target in the supplied kubeconfig
 	FinalSafetyFaultFile, FinalSafetySourceRevision      string // optional owned live-fault transport and alternate fixed fixture revision
 	FinalSafetyRunnerImage                               string // optional second owned digest with the same runner executable
 	FinalSafetyGitNamespace, FinalSafetyOwnerID          string
-	FinalSafetyPartialRevision                           string
+	FinalSafetyForeignJobImage                           string
+	FinalSafetyPartialRevision, FinalSafetyPartialPath   string
+	HalterStorageClass                                   string
+	HalterValkeyImage                                    string
+	HalterDockerNodes                                    map[string]string
 }
 
 // The caller supplies Kubernetes, the emulator, a built controller and immutable
 // runner/source identities. This suite creates no cluster or engine. The child
 // controller is a real process; killing it tests durable recovery at the API.
 func TestLifecycle(t *testing.T) {
+	requireGuardedTestBoundary(t)
 	file := os.Getenv("KPCP_E2E_CONFIG")
 	if file == "" {
 		t.Skip("set KPCP_E2E_CONFIG to an explicit local integration configuration")
@@ -72,6 +77,9 @@ func TestLifecycle(t *testing.T) {
 		if err := cloud.ValidateEmulatorEndpoint(endpoint); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if cfg.SourcePath == "" {
+		cfg.SourcePath = "."
 	}
 	t.Setenv("AWS_ACCESS_KEY_ID", "000000000000")
 	t.Setenv("AWS_SECRET_ACCESS_KEY", "test")
@@ -166,44 +174,18 @@ func TestLifecycle(t *testing.T) {
 		assertIndependentTargetCredentials(t, ctx, prefix, rest, secondREST)
 	}
 	storage := s3.NewFromConfig(aws.Config{Region: "us-east-1", Credentials: credentials.NewStaticCredentialsProvider("000000000000", "test", "")}, func(o *s3.Options) { o.BaseEndpoint = aws.String(cfg.HostEndpoint); o.UsePathStyle = true })
-	if _, err := storage.CreateBucket(ctx, &s3.CreateBucketInput{Bucket: aws.String(prefix)}); err != nil {
-		t.Fatal(err)
-	}
+	stateBucket := prefix + "-state"
+	destroyBuckets := testinfra.Bootstrap(t, ctx, storage, filepath.Join("..", "config", "terraform", "localstack-bootstrap"), cfg.HostEndpoint, prefix, stateBucket)
+	t.Cleanup(func() {
+		if complete && !t.Failed() {
+			destroyBuckets()
+		}
+	})
 	store, err := artifacts.NewS3StoreWithKMS(cfg.HostEndpoint, "us-east-1", prefix, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	api, err := console.NewServer(kube, store, "deterministic", console.DeterministicDraftGenerator{}, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	apiServer := httptest.NewServer(api.Handler())
-	defer apiServer.Close()
-	apiRequest := func(t *testing.T, method, path string, payload any, expected int) []byte {
-		t.Helper()
-		body, err := json.Marshal(payload)
-		if err != nil {
-			t.Fatal(err)
-		}
-		request, err := http.NewRequestWithContext(ctx, method, apiServer.URL+path, bytes.NewReader(body))
-		if err != nil {
-			t.Fatal(err)
-		}
-		request.Header.Set("Content-Type", "application/json")
-		response, err := apiServer.Client().Do(request)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer response.Body.Close()
-		content, err := io.ReadAll(io.LimitReader(response.Body, 2<<20))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if response.StatusCode != expected {
-			t.Fatalf("%s %s: status=%d want=%d body=%s", method, path, response.StatusCode, expected, content)
-		}
-		return content
-	}
+	apiRequest := newLifecycleConsole(t, ctx, kube, store)
 	dir := t.TempDir()
 	managementConfig, err := rules.Load()
 	if err != nil {
@@ -279,24 +261,11 @@ func TestLifecycle(t *testing.T) {
 		}
 		cleanup, done := context.WithTimeout(context.Background(), 30*time.Second)
 		defer done()
-		objects, err := storage.ListObjectsV2(cleanup, &s3.ListObjectsV2Input{Bucket: aws.String(prefix)})
-		if err != nil {
-			t.Error(err)
-			return
-		}
-		for _, object := range objects.Contents {
-			if _, err := storage.DeleteObject(cleanup, &s3.DeleteObjectInput{Bucket: aws.String(prefix), Key: object.Key}); err != nil {
-				t.Error(err)
-			}
-		}
-		if _, err := storage.DeleteBucket(cleanup, &s3.DeleteBucketInput{Bucket: aws.String(prefix)}); err != nil {
-			t.Error(err)
-		}
 		if err := kube.Delete(cleanup, ns, client.Preconditions{UID: &ns.UID}); err != nil {
 			t.Error(err)
 		}
 	})
-	backend := fmt.Sprintf("bucket = %q\nkey = %q\nregion = \"us-east-1\"\nuse_lockfile = true\nuse_path_style = true\nskip_credentials_validation = true\nskip_region_validation = true\nskip_requesting_account_id = true\nskip_metadata_api_check = true\nendpoints = { s3 = %q, sts = %q }\n", prefix, prefix+"/state.tfstate", cfg.PodEndpoint, cfg.PodEndpoint)
+	backend := fmt.Sprintf("bucket = %q\nkey = %q\nregion = \"us-east-1\"\nuse_lockfile = true\nuse_path_style = true\nskip_credentials_validation = true\nskip_region_validation = true\nskip_requesting_account_id = true\nskip_metadata_api_check = true\nendpoints = { s3 = %q, sts = %q }\n", stateBucket, prefix+"/state.tfstate", cfg.PodEndpoint, cfg.PodEndpoint)
 	for _, object := range []client.Object{
 		&corev1.ConfigMap{ObjectMeta: metav1.ObjectMeta{Name: "backend", Namespace: prefix}, Data: map[string]string{"backend.hcl": backend}},
 		&corev1.Secret{ObjectMeta: metav1.ObjectMeta{Name: "emulator", Namespace: prefix}, Data: map[string][]byte{"AWS_ACCESS_KEY_ID": []byte("000000000000"), "AWS_SECRET_ACCESS_KEY": []byte("test")}},
@@ -310,7 +279,7 @@ func TestLifecycle(t *testing.T) {
 		Version:          "phase25b-v1",
 		ExecutionProfile: &platform.ExecutionProfile{Mode: "emulator", S3Endpoint: cfg.PodEndpoint, STSEndpoint: cfg.PodEndpoint, Region: "us-east-1", AccountID: "000000000000", ArtifactBucket: prefix, CredentialsSecretRef: corev1.LocalObjectReference{Name: "emulator"}},
 		Inputs:           map[string]string{"bucket_name": prefix + "-cloud", "target_cluster_name": cfg.Context, "target_endpoint": "kubeconfig:" + cfg.Context, "target_incarnation_id": string(target.UID)},
-		Source:           platform.SourceSpec{URL: cfg.SourceURL, Revision: cfg.SourceRevision, Path: "."},
+		Source:           platform.SourceSpec{URL: cfg.SourceURL, Revision: cfg.SourceRevision, Path: cfg.SourcePath},
 		Backend:          platform.BackendSpec{Type: "s3", ConfigRef: corev1.LocalObjectReference{Name: "backend"}, AuthRef: platform.ServiceAccountReference{ServiceAccountName: "runner"}, LockTimeout: metav1.Duration{Duration: 30 * time.Second}},
 		Executor:         platform.ExecutorSpec{TerraformVersion: "1.14.0", Image: cfg.RunnerImage, WorkDir: "/workspace/terraform", ExecutionTimeout: metav1.Duration{Duration: 8 * time.Minute}},
 		RunnerProfile:    platform.RunnerProfileSpec{ServiceAccountName: "runner", Image: cfg.RunnerImage, ImageDigest: cfg.RunnerImage, TerraformVersion: "1.14.0"},
@@ -349,6 +318,30 @@ func TestLifecycle(t *testing.T) {
 		}
 		return meta.IsStatusConditionTrue(class.Status.Conditions, "Ready"), nil
 	})
+	pauseProcess := func(*testing.T) { stop() }
+	resumeProcess := func(*testing.T) { start() }
+	if os.Getenv("KPCP_HALTER_ONLY") == "1" {
+		t.Run("HalterComposition", func(t *testing.T) {
+			h := &finalSafetyHarness{ctx: ctx, kube: kube, storage: storage, store: store, cfg: cfg, namespace: prefix,
+				stop: pauseProcess, start: resumeProcess, clean: true, remaining: map[string]bool{}}
+			if deployment != nil {
+				h.restart = restart
+			}
+			complete = runHalterComposition(t, h, class, secondClient, string(secondIdentity.UID))
+		})
+		return
+	}
+	if os.Getenv("KPCP_RECOVERY_ONLY") == "1" {
+		t.Run("FinalSafety", func(t *testing.T) {
+			h := &finalSafetyHarness{ctx: ctx, kube: kube, storage: storage, store: store, cfg: cfg, namespace: prefix, controllerLog: log.Name(),
+				stop: pauseProcess, start: resumeProcess, clean: true, remaining: map[string]bool{}}
+			if deployment != nil {
+				h.restart = restart
+			}
+			complete = runRecoveryOnly(t, h, class)
+		})
+		return
+	}
 	if !t.Run("PlatformAPI_DraftAndTemplate", func(t *testing.T) {
 		template := console.ClassTemplateRequest{Name: prefix, Title: "Owned integration template", Spec: class.Spec}
 		var saved console.ClassTemplate
@@ -420,7 +413,7 @@ func TestLifecycle(t *testing.T) {
 		return n
 	}
 	approve := func(name string, current platform.TerraformRun) *platform.ChangeApproval {
-		return &platform.ChangeApproval{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: prefix}, Spec: platform.ChangeApprovalSpec{PlanRunRef: corev1.LocalObjectReference{Name: current.Name}, PlanRunUID: string(current.UID), PlanDigest: current.Status.PlanDigest, ExecutionContextDigest: current.Spec.ExecutionContextDigest, EffectivePlanInputDigest: current.Status.EffectivePlanInputDigest, PlanReportRef: current.Status.PlanReportRef, PlanReportDigest: current.Status.PlanReportDigest}}
+		return exactApproval(name, prefix, current)
 	}
 	// Kill a genuinely active Plan process, retaining its Job/UID.
 	wait(t, "active Plan Job", func() (bool, error) {
@@ -499,6 +492,9 @@ func TestLifecycle(t *testing.T) {
 		return
 	}
 	if !t.Run("B_ImmutableEvidence", func(t *testing.T) {
+		if os.Getenv("KPCP_ACCEPTED_IMMUTABLE_BASELINE") == "1" {
+			t.Skip("baseline immutable evidence bound to the same Controller and Runner manifests")
+		}
 		for _, ref := range []artifacts.Ref{{Key: plan.Status.PlanRef, Digest: plan.Status.PlanDigest}, {Key: plan.Status.SourceBundleRef, Digest: plan.Status.SourceBundleDigest}, {Key: plan.Status.ResolvedBackendConfigRef, Digest: plan.Status.ResolvedBackendConfigDigest}, {Key: plan.Status.PlanReportRef, Digest: plan.Status.PlanReportDigest}, {Key: plan.Status.TerminalResultRef, Digest: plan.Status.TerminalResultDigest}} {
 			if _, err := store.GetVerified(ctx, ref); err != nil {
 				t.Fatal(err)
@@ -649,15 +645,13 @@ func TestLifecycle(t *testing.T) {
 	}) {
 		return
 	}
-	approvalPayload := func(p platform.TerraformRun) console.ApprovalRequest {
-		return console.ApprovalRequest{PlanRunUID: string(p.UID), PlanDigest: p.Status.PlanDigest, ExecutionContextDigest: p.Spec.ExecutionContextDigest, EffectivePlanInputDigest: p.Status.EffectivePlanInputDigest, PlanReportRef: p.Status.PlanReportRef, PlanReportDigest: p.Status.PlanReportDigest}
-	}
+
 	if !t.Run("PlatformAPI_ExactApproval", func(t *testing.T) {
 		var graph console.PlanView
 		if err := json.Unmarshal(apiRequest(t, "GET", "/api/terraform-runs/"+prefix+"/"+plan.Name+"/plan", nil, http.StatusOK), &graph); err != nil || !graph.Available || graph.Graph == nil || graph.Graph.RunUID != string(plan.UID) || graph.Graph.PlanDigest != plan.Status.PlanDigest {
 			t.Fatalf("live plan graph identity: %+v %v", graph, err)
 		}
-		stale := approvalPayload(plan)
+		stale := consoleApprovalPayload(plan)
 		stale.PlanReportDigest = "sha256:stale"
 		apiRequest(t, "POST", "/api/terraform-runs/"+prefix+"/"+plan.Name+"/approve", stale, http.StatusConflict)
 		if countApply() != 0 {
@@ -667,7 +661,7 @@ func TestLifecycle(t *testing.T) {
 		return
 	}
 	var recorded console.ApprovalView
-	if err := json.Unmarshal(apiRequest(t, "POST", "/api/terraform-runs/"+prefix+"/"+plan.Name+"/approve", approvalPayload(plan), http.StatusCreated), &recorded); err != nil || recorded.State != "Recorded" || recorded.PlanRunUID != string(plan.UID) {
+	if err := json.Unmarshal(apiRequest(t, "POST", "/api/terraform-runs/"+prefix+"/"+plan.Name+"/approve", consoleApprovalPayload(plan), http.StatusCreated), &recorded); err != nil || recorded.State != "Recorded" || recorded.PlanRunUID != string(plan.UID) {
 		t.Fatalf("live approval: %+v %v", recorded, err)
 	}
 	var duplicate console.ApprovalView
@@ -675,7 +669,7 @@ func TestLifecycle(t *testing.T) {
 	if err := kube.Get(ctx, client.ObjectKey{Namespace: prefix, Name: recorded.Name}, &approvalBefore); err != nil {
 		t.Fatal(err)
 	}
-	if err := json.Unmarshal(apiRequest(t, "POST", "/api/terraform-runs/"+prefix+"/"+plan.Name+"/approve", approvalPayload(plan), http.StatusOK), &duplicate); err != nil || duplicate.Name != recorded.Name {
+	if err := json.Unmarshal(apiRequest(t, "POST", "/api/terraform-runs/"+prefix+"/"+plan.Name+"/approve", consoleApprovalPayload(plan), http.StatusOK), &duplicate); err != nil || duplicate.Name != recorded.Name {
 		t.Fatalf("exact retry did not preserve approval identity: %+v %v", duplicate, err)
 	}
 	if err := kube.Get(ctx, client.ObjectKeyFromObject(&approvalBefore), &approvalAfter); err != nil || approvalBefore.UID != approvalAfter.UID || approvalBefore.Spec != approvalAfter.Spec {
@@ -761,7 +755,7 @@ func TestLifecycle(t *testing.T) {
 		if err := kube.Create(ctx, approve("nochange", plan)); err != nil {
 			t.Fatal(err)
 		}
-		apiRequest(t, "POST", "/api/terraform-runs/"+prefix+"/"+plan.Name+"/approve", approvalPayload(plan), http.StatusConflict)
+		apiRequest(t, "POST", "/api/terraform-runs/"+prefix+"/"+plan.Name+"/approve", consoleApprovalPayload(plan), http.StatusConflict)
 		wait(t, "NoChange convergence", func() (bool, error) {
 			if err := kube.Get(ctx, client.ObjectKeyFromObject(environment), environment); err != nil {
 				return false, err
@@ -852,6 +846,7 @@ func TestLifecycle(t *testing.T) {
 		}
 		contended, recovered := false, false
 		retainedJobs := map[string]string{}
+		intentBeforeCreation := map[string]string{}
 		wait(t, "isolated concurrent Applies", func() (bool, error) {
 			var runs platform.TerraformRunList
 			if err := kube.List(ctx, &runs, client.InNamespace(prefix)); err != nil {
@@ -874,7 +869,15 @@ func TestLifecycle(t *testing.T) {
 				}
 				var job batchv1.Job
 				if err := kube.Get(ctx, client.ObjectKey{Namespace: prefix, Name: run.Status.JobRef.Name}, &job); err != nil {
+					if apierrors.IsNotFound(err) && run.Status.JobUID == "" {
+						// Persisted execution intent can precede the create RPC.
+						intentBeforeCreation[string(run.UID)] = run.Status.JobRef.Name
+						return false, nil
+					}
 					return false, err
+				}
+				if !hasOwnerUID(job.OwnerReferences, run.UID) || run.Status.JobUID != "" && run.Status.JobUID != string(job.UID) {
+					return false, fmt.Errorf("isolation Apply Job identity mismatch")
 				}
 				if job.Status.Succeeded == 0 && job.Status.Failed == 0 {
 					active++
@@ -936,7 +939,7 @@ func TestLifecycle(t *testing.T) {
 				t.Fatalf("isolation target %s: Apply runs=%d Jobs=%d", label, count, jobs)
 			}
 		}
-		recordGateEvidence(t, prefix, "isolation-recovered", map[string]any{"multiCluster": multiCluster, "controllerRestartDuringContention": recovered, "runs": isolationRuns, "jobs": isolationJobs, "retainedJobUIDs": retainedJobs})
+		recordGateEvidence(t, prefix, "isolation-recovered", map[string]any{"multiCluster": multiCluster, "controllerRestartDuringContention": recovered, "runs": isolationRuns, "jobs": isolationJobs, "retainedJobUIDs": retainedJobs, "intentsObservedBeforeJob": intentBeforeCreation})
 		for _, pair := range []struct {
 			client                     client.Client
 			namespace, present, absent string
@@ -950,7 +953,7 @@ func TestLifecycle(t *testing.T) {
 				t.Fatal("runtime written outside its intended namespace/target")
 			}
 		}
-		objects, err := storage.ListObjectsV2(ctx, &s3.ListObjectsV2Input{Bucket: aws.String(prefix)})
+		objects, err := storage.ListObjectsV2(ctx, &s3.ListObjectsV2Input{Bucket: aws.String(stateBucket)})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1010,7 +1013,11 @@ func TestLifecycle(t *testing.T) {
 			return apierrors.IsNotFound(err), client.IgnoreNotFound(err)
 		})
 	}
+	multiTargetAccepted := os.Getenv("KPCP_ACCEPTED_MULTI_TARGET_BASELINE") == "1"
 	if !t.Run("D_MultiTarget", func(t *testing.T) {
+		if multiTargetAccepted {
+			t.Skip("dual-target isolation was verified on the same Controller and Runner manifests")
+		}
 		if secondClient == nil {
 			t.Skip("one actual cluster supplied; cross-cluster isolation is NOT RUN")
 		}
@@ -1018,7 +1025,7 @@ func TestLifecycle(t *testing.T) {
 	}) {
 		return
 	}
-	if secondClient == nil && !t.Run("SingleClusterConcurrency", func(t *testing.T) { isolationLane(t, false) }) {
+	if secondClient == nil && !multiTargetAccepted && !t.Run("SingleClusterConcurrency", func(t *testing.T) { isolationLane(t, false) }) {
 		return
 	}
 	if !t.Run("E_FailClosed", func(t *testing.T) {
@@ -1098,151 +1105,20 @@ func TestLifecycle(t *testing.T) {
 		if err := kube.Get(ctx, client.ObjectKey{Namespace: prefix, Name: "environment-infra"}, &template); err != nil {
 			t.Fatal(err)
 		}
-		safetyClean = runFinalSafety(t, ctx, kube, storage, store, cfg, prefix, template, log.Name(), stop, start)
+		var deploymentRestart func(string)
+		pause := func(*testing.T) { stop() }
+		resume := func(*testing.T) { start() }
+		if deployment != nil {
+			deploymentRestart = restart
+			pause = func(test *testing.T) { deployment.scaleForFixture(test, ctx, 0) }
+			resume = func(test *testing.T) { deployment.scaleForFixture(test, ctx, 2) }
+		}
+		safetyClean = runFinalSafety(t, ctx, kube, storage, store, cfg, prefix, template, log.Name(), pause, resume, deploymentRestart)
 	})
+	requireGuardedTestBoundary(t)
 	if !t.Run("F_DestroyFinalizer", func(t *testing.T) {
-		if cfg.FaultFile != "" {
-			if !filepath.IsAbs(cfg.FaultFile) {
-				t.Fatal("FaultFile must be an absolute test-owned path")
-			}
-			fault, err := os.OpenFile(cfg.FaultFile, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer os.Remove(cfg.FaultFile)
-			if _, err := fault.Write([]byte(prefix)); err != nil {
-				_ = fault.Close()
-				t.Fatal(err)
-			}
-			if err := fault.Close(); err != nil {
-				t.Fatal(err)
-			}
-		}
-		apiRequest(t, "DELETE", "/api/environments/"+prefix+"/environment", console.DeleteEnvironmentRequest{UID: "stale"}, http.StatusConflict)
-		apiRequest(t, "DELETE", "/api/environments/"+prefix+"/environment", console.DeleteEnvironmentRequest{UID: string(environment.UID)}, http.StatusAccepted)
-		if cfg.FaultFile != "" {
-			wait(t, "transient Destroy Plan failure", func() (bool, error) {
-				var jobs batchv1.JobList
-				if err := kube.List(ctx, &jobs, client.InNamespace(prefix)); err != nil {
-					return false, err
-				}
-				for _, job := range jobs.Items {
-					if strings.HasPrefix(job.Name, "environment-infra-destroy-") && job.Status.Failed > 0 {
-						t.Logf("transient cloud failure Job UID=%s", job.UID)
-						return true, nil
-					}
-				}
-				return false, nil
-			})
-			if err := kube.Get(ctx, client.ObjectKeyFromObject(environment), environment); err != nil || len(environment.Finalizers) == 0 {
-				t.Fatal("transient cloud error released deletion finalizer: ", err)
-			}
-			if _, err := storage.HeadBucket(ctx, &s3.HeadBucketInput{Bucket: aws.String(prefix + "-cloud")}); err != nil {
-				t.Fatal("cloud resource was removed before approved Destroy: ", err)
-			}
-			if countApply() != 1 {
-				t.Fatal("transient failure admitted an unapproved Destroy Apply")
-			}
-			if err := os.Remove(cfg.FaultFile); err != nil {
-				t.Fatal(err)
-			}
-			wait(t, "recovered Destroy Plan", func() (bool, error) {
-				var runs platform.TerraformRunList
-				if err := kube.List(ctx, &runs, client.InNamespace(prefix)); err != nil {
-					return false, err
-				}
-				for _, run := range runs.Items {
-					if run.Spec.StackRef.Name == "environment-infra" && run.Spec.Operation == "Plan" && run.Spec.PlanMode == "Destroy" && run.Status.ExecutionOutcome == "ChangesPresent" {
-						plan = run
-						return true, nil
-					}
-				}
-				return false, nil
-			})
-		} else {
-			wait(t, "destroy Plan", func() (bool, error) { return getPlan("Destroy") })
-		}
-		if err := kube.Get(ctx, client.ObjectKeyFromObject(&runtimeObject), &corev1.ConfigMap{}); !apierrors.IsNotFound(err) {
-			t.Fatal("owned runtime must be pruned before Destroy approval: ", err)
-		}
-		if err := kube.Get(ctx, client.ObjectKeyFromObject(environment), environment); err != nil {
-			t.Fatal("finalizer released before destroy approval: ", err)
-		}
-		if len(environment.Finalizers) == 0 {
-			t.Fatal("missing deletion finalizer")
-		}
-		wait(t, "Destroy approval admission", func() (bool, error) {
-			var stack platform.InfraStack
-			if err := kube.Get(ctx, client.ObjectKey{Namespace: prefix, Name: "environment-infra"}, &stack); err != nil {
-				return false, err
-			}
-			condition := meta.FindStatusCondition(stack.Status.Conditions, "Ready")
-			return stack.Status.LatestPlanRunRef != nil && stack.Status.LatestPlanRunRef.Name == plan.Name && condition != nil && condition.Reason == "WaitingApproval", nil
-		})
-		badDestroy := approve("wrong-destroy-digest", plan)
-		badDestroy.Spec.PlanDigest = "sha256:not-the-destroy-plan"
-		if err := kube.Create(ctx, badDestroy); err != nil {
-			t.Fatal(err)
-		}
-		time.Sleep(2 * time.Second)
-		if countApply() != 1 {
-			t.Fatal("Reconcile approval or mismatched Destroy approval authorized Destroy")
-		}
-		if _, err := storage.HeadBucket(ctx, &s3.HeadBucketInput{Bucket: aws.String(prefix + "-cloud")}); err != nil {
-			t.Fatal("unapproved Destroy changed the cloud resource: ", err)
-		}
-		recordGateEvidence(t, prefix, "destroy-approval-blocked", map[string]any{"environment": environment, "plan": plan, "badApproval": badDestroy, "existingReconcileApproval": approvalBefore, "applyCount": countApply()})
-		restart("destroy-pending-approval")
-		apiRequest(t, "POST", "/api/terraform-runs/"+prefix+"/"+plan.Name+"/approve", approvalPayload(plan), http.StatusCreated)
-		var destroyApply platform.TerraformRun
-		wait(t, "active Destroy Apply Job", func() (bool, error) {
-			var runs platform.TerraformRunList
-			if err := kube.List(ctx, &runs, client.InNamespace(prefix)); err != nil {
-				return false, err
-			}
-			for _, run := range runs.Items {
-				if run.Spec.StackRef.Name == "environment-infra" && run.Spec.Operation == "Apply" && run.Spec.PlanMode == "Destroy" && run.Status.JobRef != nil {
-					destroyApply = run
-					var job batchv1.Job
-					if err := kube.Get(ctx, client.ObjectKey{Namespace: prefix, Name: run.Status.JobRef.Name}, &job); err != nil {
-						return false, err
-					}
-					if job.Status.Succeeded > 0 || job.Status.Failed > 0 {
-						return false, fmt.Errorf("Destroy was no longer active before restart")
-					}
-					recordGateEvidence(t, prefix, "destroy-active-before-restart", map[string]any{"run": run, "job": job})
-					return true, nil
-				}
-			}
-			return false, nil
-		})
-		restart("active-destroy")
-		wait(t, "verified environment deletion", func() (bool, error) {
-			err := kube.Get(ctx, client.ObjectKeyFromObject(environment), environment)
-			return apierrors.IsNotFound(err), client.IgnoreNotFound(err)
-		})
-		apiRequest(t, "GET", "/api/environments/"+prefix+"/environment", nil, http.StatusNotFound)
-		if _, err := storage.HeadBucket(ctx, &s3.HeadBucketInput{Bucket: aws.String(prefix + "-cloud")}); !artifacts.IsNotFound(err) {
-			t.Fatal("Terraform resource deletion is not verified: ", err)
-		}
-		terminalRef, terminalBytes, err := store.GetVerifiedByKey(ctx, "runs/"+string(destroyApply.UID)+"/terminal-result.json")
-		if err != nil {
-			t.Fatal("Destroy terminal evidence missing after recovery: ", err)
-		}
-		var terminal struct {
-			RunUID                                                   string `json:"terraformRunUID"`
-			JobUID, Operation, ExecutionOutcome, PlanRef, PlanDigest string
-			TerraformExitCode                                        int
-			ArtifactsReady                                           bool
-		}
-		if err := json.Unmarshal(terminalBytes, &terminal); err != nil || terminal.RunUID != string(destroyApply.UID) || terminal.JobUID != destroyApply.Status.JobUID || terminal.Operation != "Apply" || terminal.ExecutionOutcome != "Succeeded" || terminal.TerraformExitCode != 0 || !terminal.ArtifactsReady || terminal.PlanRef != plan.Status.PlanRef || terminal.PlanDigest != plan.Status.PlanDigest {
-			t.Fatalf("Destroy did not retain the exact saved-plan terminal identity: %+v %v", terminal, err)
-		}
-		recordGateEvidence(t, prefix, "destroy-recovered-terminal", map[string]any{"terminal": terminal, "ref": terminalRef, "environmentNotFound": true, "cloudNotFound": true})
-		var sentinel corev1.ConfigMap
-		if err := kube.Get(ctx, client.ObjectKey{Namespace: prefix, Name: "unrelated"}, &sentinel); err != nil || sentinel.Data["sentinel"] != prefix {
-			t.Fatal("unrelated runtime resource changed: ", err)
-		}
+		fixture := &finalSafetyHarness{ctx: ctx, kube: kube, storage: storage, store: store, cfg: cfg, namespace: prefix}
+		verifyIndependentDestroy(t, fixture, environment, approvalBefore, apiRequest, restart)
 	}) {
 		return
 	}

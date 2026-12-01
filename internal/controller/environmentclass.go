@@ -107,6 +107,22 @@ func runnerServiceAccountName(class *platformv1alpha1.EnvironmentClass) string {
 	return class.Spec.RunnerProfile.ServiceAccountName
 }
 
+// A legacy stack keeps its recorded runner identity so an upgrade cannot
+// change the identity of an approved Plan, Destroy, or Recovery Run.
+func environmentRunnerServiceAccount(environment *platformv1alpha1.PlatformEnvironment, class *platformv1alpha1.EnvironmentClass, existing *platformv1alpha1.InfraStack) (name string, legacy bool) {
+	base := runnerServiceAccountName(class)
+	role := class.Spec.RunnerProfile.ManagementRoleARN
+	if existing.Spec.RunnerServiceAccountName == base &&
+		existing.Spec.RunnerManagementRoleARN == role &&
+		existing.Spec.OwnerEnvironmentUID == string(environment.UID) &&
+		ownedBy(existing, environment, "PlatformEnvironment") {
+		return base, true
+	}
+	// Use the UID so name reuse after Environment deletion cannot adopt old RBAC.
+	sum := sha256.Sum256([]byte(base + "\x00" + string(environment.UID) + "\x00" + role))
+	return boundedResourceName(strings.ReplaceAll(base, ".", "-") + "-" + hex.EncodeToString(sum[:10])), false
+}
+
 func runnerServiceAccountIdentityDigest(name, managementRoleARN string) string {
 	return digestIdentity(struct {
 		ServiceAccountName string `json:"serviceAccountName"`
@@ -114,7 +130,7 @@ func runnerServiceAccountIdentityDigest(name, managementRoleARN string) string {
 	}{ServiceAccountName: name, ManagementRoleARN: managementRoleARN})
 }
 
-func buildClassInfraStack(environment *platformv1alpha1.PlatformEnvironment, class *platformv1alpha1.EnvironmentClass, name string, target platformv1alpha1.TargetReference) (*platformv1alpha1.InfraStack, error) {
+func buildClassInfraStack(environment *platformv1alpha1.PlatformEnvironment, class *platformv1alpha1.EnvironmentClass, name string, target platformv1alpha1.TargetReference, runnerName string) (*platformv1alpha1.InfraStack, error) {
 	approval := class.Spec.ApprovalPolicy
 	if approval == "" {
 		approval = platformv1alpha1.ApprovalPolicyManual
@@ -139,9 +155,9 @@ func buildClassInfraStack(environment *platformv1alpha1.PlatformEnvironment, cla
 			Executor: runner, DesiredState: platformv1alpha1.DesiredStatePresent, ApprovalPolicy: approval,
 			OwnerEnvironmentUID:                string(environment.UID),
 			InfrastructureExecutionIdentity:    materialized.InfrastructureExecutionIdentity,
-			RunnerServiceAccountName:           runnerServiceAccountName(class),
+			RunnerServiceAccountName:           runnerName,
 			RunnerManagementRoleARN:            class.Spec.RunnerProfile.ManagementRoleARN,
-			RunnerServiceAccountIdentityDigest: runnerServiceAccountIdentityDigest(runnerServiceAccountName(class), class.Spec.RunnerProfile.ManagementRoleARN),
+			RunnerServiceAccountIdentityDigest: runnerServiceAccountIdentityDigest(runnerName, class.Spec.RunnerProfile.ManagementRoleARN),
 			RuntimeTargetIdentity:              materialized.RuntimeTargetIdentity,
 			TargetConnectionProfile:            materialized.TargetConnectionProfile,
 			ConcurrencyGroup:                   "environmentclass:" + class.Name,

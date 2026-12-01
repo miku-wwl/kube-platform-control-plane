@@ -110,6 +110,9 @@ func (r *ResourceSetReconciler) reconcilePresent(ctx context.Context, object *pl
 	if err != nil {
 		return r.setRuntimeStatus(ctx, object, nil, false, metav1.ConditionFalse, "RuntimeObjectRejected", err.Error())
 	}
+	if err := r.resolveRuntimeIntent(ctx, object, target, targetClient); err != nil {
+		return ctrl.Result{}, err
+	}
 	if len(objects) == 0 {
 		inventory := []runtimer.InventoryItem{}
 		if err := r.pruneRemoved(ctx, object, inventory, target, targetClient); err != nil {
@@ -117,9 +120,30 @@ func (r *ResourceSetReconciler) reconcilePresent(ctx context.Context, object *pl
 		}
 		return r.setRuntimeStatus(ctx, object, inventory, false, metav1.ConditionTrue, "RuntimeEmpty", "ResourceSet has no runtime objects")
 	}
+	if err := requireRetainedValkeyStorage(ctx, targetClient, objects); err != nil {
+		return r.setRuntimeStatus(ctx, object, nil, false, metav1.ConditionFalse, "ApplicationStorageRejected", err.Error())
+	}
+	if err := r.recordRuntimeIntent(ctx, object, target, objects); err != nil {
+		return ctrl.Result{}, err
+	}
 	inventory, err := runtimer.ApplyBootstrap(ctx, targetClient, objects, fieldManager(object), target)
 	if err != nil {
-		return r.setRuntimeStatus(ctx, object, nil, false, metav1.ConditionFalse, "RuntimeApplyFailed", err.Error())
+		// Persist observed UIDs even when a later Wave or target request is pending.
+		if statusErr := r.recordRuntimeResults(ctx, object, inventory, false); statusErr != nil {
+			return ctrl.Result{}, statusErr
+		}
+		reason := "RuntimeApplyFailed"
+		if errors.Is(err, runtimer.ErrWavePending) {
+			reason = "RuntimeNotReady"
+		}
+		result, statusErr := r.setRuntimeStatus(ctx, object, nil, false, metav1.ConditionFalse, reason, err.Error())
+		if statusErr == nil {
+			result.RequeueAfter = 2 * time.Second
+		}
+		return result, statusErr
+	}
+	if err := r.recordRuntimeResults(ctx, object, inventory, true); err != nil {
+		return ctrl.Result{}, err
 	}
 	if err := r.pruneRemoved(ctx, object, inventory, target, targetClient); err != nil {
 		return r.setRuntimeStatus(ctx, object, nil, false, metav1.ConditionFalse, "RuntimePruneRejected", err.Error())
@@ -130,8 +154,8 @@ func (r *ResourceSetReconciler) reconcilePresent(ctx context.Context, object *pl
 
 	message, reason, conditionStatus := r.runtimeReadiness(ctx, inventory, targetClient)
 	result, statusErr := r.setRuntimeStatus(ctx, object, inventory, false, conditionStatus, reason, message)
-	if statusErr == nil && conditionStatus != metav1.ConditionTrue {
-		result.RequeueAfter = time.Second
+	if statusErr == nil {
+		result.RequeueAfter = 5 * time.Second
 	}
 	return result, statusErr
 }
@@ -140,7 +164,7 @@ func (r *ResourceSetReconciler) reconcileDelete(ctx context.Context, object *pla
 	if !containsString(object.Finalizers, resourceSetFinalizer) {
 		return ctrl.Result{}, nil
 	}
-	if len(object.Status.Inventory) == 0 {
+	if len(object.Status.Inventory) == 0 && len(object.Status.PendingInventory) == 0 {
 		return r.finishDelete(ctx, object, false, "no owned runtime inventory remains")
 	}
 	targetClient, err := r.targetClient(ctx, object)
@@ -150,6 +174,9 @@ func (r *ResourceSetReconciler) reconcileDelete(ctx context.Context, object *pla
 	cleanupCtx, cancel := context.WithTimeout(ctx, defaultCleanupTimeout)
 	defer cancel()
 	target := resourceSetRuntimeTarget(object)
+	if err := r.resolveRuntimeIntent(cleanupCtx, object, target, targetClient); err != nil {
+		return ctrl.Result{}, err
+	}
 	if err := r.pruneInventory(cleanupCtx, object.Status.Inventory, target, targetClient); err != nil {
 		if errors.Is(err, errCleanupPending) {
 			return ctrl.Result{RequeueAfter: 250 * time.Millisecond}, nil
@@ -190,7 +217,7 @@ func (r *ResourceSetReconciler) pruneRemoved(ctx context.Context, object *platfo
 		if _, found := currentKeys[key]; found {
 			continue
 		}
-		if err := r.pruneItem(ctx, inventoryFromStatus(previous), target, targetClient); err != nil {
+		if err := r.pruneItem(ctx, inventoryFromStatus(previous), target, targetClient); err != nil && !apierrors.IsNotFound(err) {
 			return err
 		}
 	}
@@ -232,7 +259,12 @@ func (r *ResourceSetReconciler) pruneItem(ctx context.Context, item runtimer.Inv
 	}
 	uid := object.GetUID()
 	version := object.GetResourceVersion()
-	if err := resource.Delete(ctx, item.Name, metav1.DeleteOptions{Preconditions: &metav1.Preconditions{UID: &uid, ResourceVersion: &version}}); err != nil && !apierrors.IsNotFound(err) {
+	options := metav1.DeleteOptions{Preconditions: &metav1.Preconditions{UID: &uid, ResourceVersion: &version}}
+	if item.Group == "cache.halter.io" && item.Kind == "ValkeyCluster" {
+		policy := metav1.DeletePropagationForeground
+		options.PropagationPolicy = &policy
+	}
+	if err := resource.Delete(ctx, item.Name, options); err != nil && !apierrors.IsNotFound(err) {
 		return err
 	}
 	if _, err := resource.Get(ctx, item.Name, metav1.GetOptions{}); err == nil {
@@ -257,6 +289,9 @@ func (r *ResourceSetReconciler) runtimeReadiness(ctx context.Context, inventory 
 		object, err := resource.Get(ctx, item.Name, metav1.GetOptions{})
 		if err != nil {
 			return fmt.Sprintf("runtime readiness read failed: %v", err), "RuntimeReadinessFailed", metav1.ConditionFalse
+		}
+		if string(object.GetUID()) != item.UID || !runtimer.OwnsRuntimeObject(object, item.OwnershipID) {
+			return "runtime readiness object no longer matches the inventory", "RuntimeOwnershipChanged", metav1.ConditionFalse
 		}
 		if item.ReadinessPolicy == "ApplyOnly" && object.GetDeletionTimestamp() == nil {
 			continue

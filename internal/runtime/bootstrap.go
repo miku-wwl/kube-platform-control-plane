@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 
@@ -10,6 +11,8 @@ import (
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/dynamic"
 )
+
+var ErrWavePending = errors.New("runtime wave is waiting for readiness")
 
 type BootstrapObject struct {
 	GVR             schema.GroupVersionResource
@@ -40,11 +43,11 @@ func ApplyBootstrap(ctx context.Context, client dynamic.Interface, objects []Boo
 			item.Object.SetLabels(labels)
 			applied, err := Apply(ctx, client, item.GVR, item.Object, fieldManager)
 			if err != nil {
-				return nil, fmt.Errorf("apply %s/%s: %w", item.Object.GetKind(), item.Object.GetName(), err)
+				return inventory, fmt.Errorf("apply %s/%s: %w", item.Object.GetKind(), item.Object.GetName(), err)
 			}
 			entry, err := InventoryFor(applied, target)
 			if err != nil {
-				return nil, err
+				return inventory, err
 			}
 			entry.Resource = item.GVR.Resource
 			entry.OwnershipID = item.OwnershipID
@@ -64,14 +67,14 @@ func ApplyBootstrap(ctx context.Context, client dynamic.Interface, objects []Boo
 			}
 			observed, err := resource.Get(ctx, item.Object.GetName(), metav1.GetOptions{})
 			if err != nil {
-				return nil, fmt.Errorf("readiness read %s/%s: %w", item.Object.GetKind(), item.Object.GetName(), err)
+				return inventory, fmt.Errorf("readiness read %s/%s: %w", item.Object.GetKind(), item.Object.GetName(), err)
 			}
 			ready, reason, err := Ready(observed)
 			if err != nil {
-				return nil, err
+				return inventory, err
 			}
 			if !ready {
-				return nil, fmt.Errorf("wave %d object %s/%s is not ready: %s", item.Wave, item.Object.GetKind(), item.Object.GetName(), reason)
+				return inventory, fmt.Errorf("%w, wave %d %s/%s: %s", ErrWavePending, item.Wave, item.Object.GetKind(), item.Object.GetName(), reason)
 			}
 		}
 		start = end

@@ -16,6 +16,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/util/intstr"
+	"k8s.io/apimachinery/pkg/util/wait"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
 	"k8s.io/utils/ptr"
@@ -131,6 +132,37 @@ func startControllerDeployment(t *testing.T, ctx context.Context, kube client.Cl
 	})
 	driver.awaitLeader(t, ctx, "initial", "")
 	return driver
+}
+
+func (d *controllerDeployment) scaleForFixture(t *testing.T, ctx context.Context, replicas int32) {
+	t.Helper()
+	var live appsv1.Deployment
+	if err := d.kube.Get(ctx, client.ObjectKeyFromObject(d.deployment), &live); err != nil || live.UID != d.deployment.UID {
+		t.Fatalf("cannot verify the fixture Deployment identity: %v", err)
+	}
+	before := live.DeepCopy()
+	live.Spec.Replicas = ptr.To(replicas)
+	if err := d.kube.Patch(ctx, &live, client.MergeFromWithOptions(before, client.MergeFromWithOptimisticLock{})); err != nil {
+		t.Fatal(err)
+	}
+	if replicas == 2 {
+		d.awaitLeader(t, ctx, "fixture-controllers-restored", "")
+		return
+	}
+	if err := wait.PollUntilContextTimeout(ctx, 300*time.Millisecond, time.Minute, true, func(ctx context.Context) (bool, error) {
+		var pods corev1.PodList
+		if err := d.kube.List(ctx, &pods, client.InNamespace(d.namespace), client.MatchingLabels{"app.kubernetes.io/name": d.name}); err != nil {
+			return false, err
+		}
+		for _, pod := range pods.Items {
+			if !d.ownsPod(ctx, &pod) {
+				return false, fmt.Errorf("unexpected Controller Pod identity %s", pod.Name)
+			}
+		}
+		return len(pods.Items) == 0, nil
+	}); err != nil {
+		t.Fatalf("the owned Controller Pods did not exit: %v", err)
+	}
 }
 
 func (d *controllerDeployment) awaitLeader(t *testing.T, ctx context.Context, phase, previous string) coordinationv1.Lease {

@@ -20,7 +20,7 @@ export type ClassSpec = {
   backend: { type: string; configRef: { name: string }; authRef: { serviceAccountName: string }; lockTimeout: string }
   executor: { terraformVersion: string; image: string; workDir: string; executionTimeout: string; parallelism?: number; runtimeOS?: string; runtimeArchitecture?: string }
   runnerProfile: { serviceAccountName: string; image: string; imageDigest: string; terraformVersion: string; managementRoleARN?: string }
-  runtimeProfile: { operatorImage?: string; operatorImageDigest?: string; operatorManifestRef?: string; valkeyImage?: string; networkPolicyProfile?: string; runtimeObjects?: RuntimeObject[] }
+  runtimeProfile: { operatorImage?: string; operatorImageDigest?: string; operatorManifestRef?: string; valkeyImage?: string; valkeyStorageClass?: string; valkeyStorageSize?: string; networkPolicyProfile?: string; runtimeObjects?: RuntimeObject[] }
   target: { provider: string; account?: string; region?: string; clusterName: string; clusterID?: string; clusterARN?: string; incarnationID?: string; connectionProfileRef?: string; executionRoleARN?: string; runtimeRoleARN?: string }
   allowedRegions?: string[]; capacityBounds: ClassInfo['capacityBounds']; approvalPolicy: 'Manual' | 'Automatic'; dataRetentionPolicy?: string
 }
@@ -30,7 +30,7 @@ export type ClassValidation = { valid: boolean; errors: string[]; warnings: stri
 export type ClassTemplate = { name: string; title: string; description: string; spec: ClassSpec; uid: string; createdAt: string; redacted: boolean }
 export type Approval = { namespace: string; name: string; planRun: string; planRunUID: string; state: string; planDigest: string; createdAt: string; approvedAt?: string }
 export type TerraformRun = {
-  namespace: string; name: string; uid: string; operation: string; planMode?: string; state: string; reason?: string; message?: string
+  namespace: string; name: string; uid: string; operation: string; planMode?: string; recoveryOf?: string; state: string; reason?: string; message?: string
   outcome?: string; hasChanges: boolean; planDigest?: string; planRef?: string; planReportRef?: string; planReportDigest?: string
   effectivePlanInputDigest?: string; executionContextDigest?: string; planExpiresAt?: string; planCreatedAt?: string
   artifactsReady: boolean; evidenceCaptured: boolean; terminalStartedAt?: string; terminalFinishedAt?: string; approval?: Approval; createdAt: string

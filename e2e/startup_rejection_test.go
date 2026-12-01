@@ -52,6 +52,10 @@ func TestTargetStartupRejectsInvalidBinding(t *testing.T) {
 		t.Fatal(err)
 	}
 	rows := []map[string]any{}
+	var podNamespace string
+	if cfg.ControllerImage != "" {
+		podNamespace = startupImageNamespace(t, ctx, kube, cfg)
+	}
 	for _, tc := range []struct{ name, want string }{
 		{"incarnation", "configured target incarnation does not match kube-system UID"},
 		{"unknown-context", "does not exist"},
@@ -77,6 +81,17 @@ func TestTargetStartupRejectsInvalidBinding(t *testing.T) {
 			profile, err := json.Marshal([]any{entry})
 			if err != nil {
 				t.Fatal(err)
+			}
+			if podNamespace != "" {
+				probeCtx, cancel := context.WithTimeout(ctx, 25*time.Second)
+				defer cancel()
+				row, output, err := startupInControllerImage(probeCtx, kube, cfg, podNamespace, tc.name, profile)
+				if err != nil || !strings.Contains(output, tc.want) || strings.Contains(output, "starting manager") {
+					t.Fatalf("controller image startup did not fail closed as expected: %v %s", err, output)
+				}
+				row["case"], row["expectedError"], row["managerStarted"] = tc.name, tc.want, false
+				rows = append(rows, row)
+				return
 			}
 			path := filepath.Join(t.TempDir(), "targets.json")
 			if err := os.WriteFile(path, profile, 0600); err != nil {

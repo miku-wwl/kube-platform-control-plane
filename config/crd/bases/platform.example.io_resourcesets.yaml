@@ -293,6 +293,41 @@ spec:
               observedGeneration:
                 format: int64
                 type: integer
+              pendingInventory:
+                items:
+                  properties:
+                    deletionPolicy:
+                      type: string
+                    group:
+                      type: string
+                    kind:
+                      type: string
+                    name:
+                      type: string
+                    namespace:
+                      type: string
+                    ownershipID:
+                      type: string
+                    readinessPolicy:
+                      type: string
+                    resource:
+                      type: string
+                    targetIdentityDigest:
+                      type: string
+                    uid:
+                      type: string
+                    version:
+                      type: string
+                  required:
+                  - group
+                  - kind
+                  - name
+                  - resource
+                  - targetIdentityDigest
+                  - uid
+                  - version
+                  type: object
+                type: array
               runtimeCleanupSkipped:
                 type: boolean
               targetIdentityDigest:

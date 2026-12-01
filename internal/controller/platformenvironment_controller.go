@@ -40,7 +40,8 @@ const (
 // +kubebuilder:rbac:groups="",resources=namespaces,verbs=get
 type PlatformEnvironmentReconciler struct {
 	client.Client
-	Scheme *runtime.Scheme
+	APIReader client.Reader
+	Scheme    *runtime.Scheme
 }
 
 func (r *PlatformEnvironmentReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
@@ -84,19 +85,32 @@ func (r *PlatformEnvironmentReconciler) Reconcile(ctx context.Context, req ctrl.
 		if err := r.validateTenantPolicy(ctx, &object, class); err != nil {
 			return r.setEnvironmentCondition(ctx, &object, "QuotaRejected", err.Error(), metav1.ConditionFalse)
 		}
-		if err := r.ensureRunnerIdentity(ctx, &object, class); err != nil {
-			return ctrl.Result{}, err
-		}
 		stackRefName = classStackName(object.Name)
 		target = classTarget(&object, class)
-		classObjects = classRuntimeObjects(class)
+		objects, err := environmentRuntimeObjects(&object, class)
+		if err != nil {
+			return r.setEnvironmentCondition(ctx, &object, "ApplicationProfileRejected", err.Error(), metav1.ConditionFalse)
+		}
+		classObjects = objects
 		var classStack platformv1alpha1.InfraStack
 		classStackErr := r.Get(ctx, client.ObjectKey{Name: stackRefName, Namespace: object.Namespace}, &classStack)
-		if apierrors.IsNotFound(classStackErr) {
-			desiredStack, buildErr := buildClassInfraStack(&object, class, stackRefName, target)
-			if buildErr != nil {
-				return r.setEnvironmentCondition(ctx, &object, "ClassRejected", buildErr.Error(), metav1.ConditionFalse)
-			}
+		createStack := apierrors.IsNotFound(classStackErr)
+		if classStackErr != nil && !createStack {
+			return ctrl.Result{}, classStackErr
+		}
+		if hasForeignController(&classStack, &object, "PlatformEnvironment") {
+			return r.setEnvironmentCondition(ctx, &object, "ChildOwnershipConflict", fmt.Sprintf("InfraStack %q exists but is owned by another PlatformEnvironment", classStack.Name), metav1.ConditionFalse)
+		}
+
+		runnerName, legacyRunner := environmentRunnerServiceAccount(&object, class, &classStack)
+		desiredStack, buildErr := buildClassInfraStack(&object, class, stackRefName, target, runnerName)
+		if buildErr != nil {
+			return r.setEnvironmentCondition(ctx, &object, "ClassRejected", buildErr.Error(), metav1.ConditionFalse)
+		}
+		if err := r.ensureRunnerIdentity(ctx, &object, class, runnerName, legacyRunner); err != nil {
+			return r.setEnvironmentCondition(ctx, &object, "RunnerIdentityUnavailable", err.Error(), metav1.ConditionFalse)
+		}
+		if createStack {
 			classStack = *desiredStack
 			if err := ctrl.SetControllerReference(&object, &classStack, r.Scheme); err != nil {
 				return ctrl.Result{}, err
@@ -104,26 +118,14 @@ func (r *PlatformEnvironmentReconciler) Reconcile(ctx context.Context, req ctrl.
 			if err := r.Create(ctx, &classStack); err != nil {
 				return ctrl.Result{}, err
 			}
-		} else if classStackErr != nil {
-			return ctrl.Result{}, classStackErr
 		} else {
-			if hasForeignController(&classStack, &object, "PlatformEnvironment") {
-				return r.setEnvironmentCondition(ctx, &object, "ChildOwnershipConflict", fmt.Sprintf("InfraStack %q exists but is owned by another PlatformEnvironment", classStack.Name), metav1.ConditionFalse)
-			}
-			if object.UID != "" && !ownedBy(&classStack, &object, "PlatformEnvironment") {
+			owned := ownedBy(&classStack, &object, "PlatformEnvironment")
+			if !owned {
 				if err := ctrl.SetControllerReference(&object, &classStack, r.Scheme); err != nil {
 					return ctrl.Result{}, err
 				}
-				if err := r.Update(ctx, &classStack); err != nil {
-					return ctrl.Result{}, err
-				}
-				return ctrl.Result{RequeueAfter: environmentRequeue}, nil
 			}
-			desiredStack, buildErr := buildClassInfraStack(&object, class, stackRefName, target)
-			if buildErr != nil {
-				return r.setEnvironmentCondition(ctx, &object, "ClassRejected", buildErr.Error(), metav1.ConditionFalse)
-			}
-			if !reflect.DeepEqual(classStack.Spec, desiredStack.Spec) {
+			if !owned || !reflect.DeepEqual(classStack.Spec, desiredStack.Spec) {
 				classStack.Spec = desiredStack.Spec
 				if err := r.Update(ctx, &classStack); err != nil {
 					return ctrl.Result{}, err
@@ -322,68 +324,65 @@ func splitAnnotation(value string) []string {
 	return result
 }
 
-func (r *PlatformEnvironmentReconciler) ensureRunnerIdentity(ctx context.Context, environment *platformv1alpha1.PlatformEnvironment, class *platformv1alpha1.EnvironmentClass) error {
-	name := runnerServiceAccountName(class)
-	if name == "" {
-		return nil
+func (r *PlatformEnvironmentReconciler) ensureRunnerIdentity(ctx context.Context, environment *platformv1alpha1.PlatformEnvironment, class *platformv1alpha1.EnvironmentClass, name string, legacy bool) error {
+	if environment.UID == "" {
+		return fmt.Errorf("a persisted PlatformEnvironment UID is required for the runner identity")
 	}
-	annotations := runnerServiceAccountAnnotations(class)
-	serviceAccount := &corev1.ServiceAccount{}
-	key := client.ObjectKey{Name: name, Namespace: environment.Namespace}
-	if err := r.Get(ctx, key, serviceAccount); apierrors.IsNotFound(err) {
-		serviceAccount = &corev1.ServiceAccount{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: environment.Namespace, Labels: map[string]string{"platform.example.io/managed-by": "platform-control-plane"}, Annotations: annotations}}
-		if err := ctrl.SetControllerReference(environment, serviceAccount, r.Scheme); err != nil {
-			return err
-		}
-		if err := r.Create(ctx, serviceAccount); err != nil && !apierrors.IsAlreadyExists(err) {
-			return err
-		}
-	} else if err != nil {
-		return err
-	} else if len(annotations) > 0 || serviceAccount.Annotations != nil {
-		if serviceAccount.Labels["platform.example.io/managed-by"] != "platform-control-plane" {
-			return fmt.Errorf("runner management identity requires controller-managed ServiceAccount %q", name)
-		}
-		desiredRole := annotations["eks.amazonaws.com/role-arn"]
-		if serviceAccount.Annotations["eks.amazonaws.com/role-arn"] != desiredRole {
-			if serviceAccount.Annotations == nil {
-				serviceAccount.Annotations = map[string]string{}
-			}
-			if desiredRole == "" {
-				delete(serviceAccount.Annotations, "eks.amazonaws.com/role-arn")
-			} else {
-				serviceAccount.Annotations["eks.amazonaws.com/role-arn"] = desiredRole
-			}
-			if err := r.Update(ctx, serviceAccount); err != nil {
+	metadata := metav1.ObjectMeta{Name: name, Namespace: environment.Namespace, Labels: map[string]string{"platform.example.io/managed-by": "platform-control-plane"}}
+	serviceAccount := &corev1.ServiceAccount{ObjectMeta: *metadata.DeepCopy()}
+	serviceAccount.Annotations = runnerServiceAccountAnnotations(class)
+	role := &rbacv1.Role{ObjectMeta: *metadata.DeepCopy(), Rules: []rbacv1.PolicyRule{
+		{APIGroups: []string{""}, Resources: []string{"configmaps", "pods"}, Verbs: []string{"get"}},
+		{APIGroups: []string{"batch"}, Resources: []string{"jobs"}, Verbs: []string{"get"}},
+	}}
+	binding := &rbacv1.RoleBinding{ObjectMeta: *metadata.DeepCopy(),
+		RoleRef:  rbacv1.RoleRef{APIGroup: rbacv1.GroupName, Kind: "Role", Name: name},
+		Subjects: []rbacv1.Subject{{Kind: "ServiceAccount", Name: name, Namespace: environment.Namespace}},
+	}
+	reader := r.APIReader
+	if reader == nil {
+		reader = r.Client
+	}
+	key := client.ObjectKeyFromObject(serviceAccount)
+	for _, desired := range []client.Object{serviceAccount, role, binding} {
+		live := desired.DeepCopyObject().(client.Object)
+		err := reader.Get(ctx, key, live)
+		if apierrors.IsNotFound(err) && !legacy {
+			if err := ctrl.SetControllerReference(environment, desired, r.Scheme); err != nil {
 				return err
 			}
+			if err := r.Create(ctx, desired); !apierrors.IsAlreadyExists(err) {
+				if err != nil {
+					return err
+				}
+				continue
+			}
+			err = reader.Get(ctx, key, live)
 		}
-	}
-	role := &rbacv1.Role{}
-	if err := r.Get(ctx, key, role); apierrors.IsNotFound(err) {
-		role = &rbacv1.Role{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: environment.Namespace, Labels: map[string]string{"platform.example.io/managed-by": "platform-control-plane"}}, Rules: []rbacv1.PolicyRule{{APIGroups: []string{""}, Resources: []string{"configmaps", "pods"}, Verbs: []string{"get"}}, {APIGroups: []string{"batch"}, Resources: []string{"jobs"}, Verbs: []string{"get"}}}}
-		if err := ctrl.SetControllerReference(environment, role, r.Scheme); err != nil {
-			return err
+		if err != nil {
+			return fmt.Errorf("read runner %T %s: %w", desired, key, err)
 		}
-		if err := r.Create(ctx, role); err != nil && !apierrors.IsAlreadyExists(err) {
-			return err
+		if !ownedBy(live, environment, "PlatformEnvironment") || live.GetDeletionTimestamp() != nil ||
+			live.GetLabels()["platform.example.io/managed-by"] != metadata.Labels["platform.example.io/managed-by"] ||
+			!runnerPermissionsMatch(desired, live) {
+			return fmt.Errorf("runner %T %s does not match the owned execution identity", desired, key)
 		}
-	} else if err != nil {
-		return err
-	}
-	binding := &rbacv1.RoleBinding{}
-	if err := r.Get(ctx, key, binding); apierrors.IsNotFound(err) {
-		binding = &rbacv1.RoleBinding{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: environment.Namespace, Labels: map[string]string{"platform.example.io/managed-by": "platform-control-plane"}}, RoleRef: rbacv1.RoleRef{APIGroup: rbacv1.GroupName, Kind: "Role", Name: name}, Subjects: []rbacv1.Subject{{Kind: "ServiceAccount", Name: name, Namespace: environment.Namespace}}}
-		if err := ctrl.SetControllerReference(environment, binding, r.Scheme); err != nil {
-			return err
-		}
-		if err := r.Create(ctx, binding); err != nil && !apierrors.IsAlreadyExists(err) {
-			return err
-		}
-	} else if err != nil {
-		return err
 	}
 	return nil
+}
+
+func runnerPermissionsMatch(desired, live client.Object) bool {
+	switch expected := desired.(type) {
+	case *corev1.ServiceAccount:
+		const roleAnnotation = "eks.amazonaws.com/role-arn"
+		return expected.Annotations[roleAnnotation] == live.GetAnnotations()[roleAnnotation]
+	case *rbacv1.Role:
+		return reflect.DeepEqual(expected.Rules, live.(*rbacv1.Role).Rules)
+	case *rbacv1.RoleBinding:
+		actual := live.(*rbacv1.RoleBinding)
+		return expected.RoleRef == actual.RoleRef && reflect.DeepEqual(expected.Subjects, actual.Subjects)
+	}
+	return false
 }
 
 func runnerServiceAccountAnnotations(class *platformv1alpha1.EnvironmentClass) map[string]string {
@@ -396,6 +395,9 @@ func runnerServiceAccountAnnotations(class *platformv1alpha1.EnvironmentClass) m
 func validatePlatformEnvironmentSpec(object *platformv1alpha1.PlatformEnvironment) error {
 	classMode := object.Spec.ClassRef != nil && object.Spec.ClassRef.Name != ""
 	legacyMode := object.Spec.InfraStackRef.Name != "" && object.Spec.Target.Provider != "" && object.Spec.Target.ClusterName != ""
+	if object.Spec.Valkey.Enabled && !classMode {
+		return fmt.Errorf("Halter Valkey requires Class Mode")
+	}
 	if classMode == legacyMode {
 		return fmt.Errorf("use exactly one of Class Mode or legacy InfraStack/Target mode")
 	}
@@ -405,7 +407,10 @@ func validatePlatformEnvironmentSpec(object *platformv1alpha1.PlatformEnvironmen
 func (r *PlatformEnvironmentReconciler) reconcileDelete(ctx context.Context, object *platformv1alpha1.PlatformEnvironment) (ctrl.Result, error) {
 	status := object.Status
 	status.ObservedGeneration = object.Generation
-	status.Conditions = []metav1.Condition{stableCondition(findCondition(object.Status.Conditions, ConditionReady), object.Generation, metav1.ConditionFalse, "Deleting", "PlatformEnvironment deletion is waiting for runtime prune and infrastructure removal.")}
+	previous := findCondition(object.Status.Conditions, ConditionReady)
+	if previous == nil || previous.Reason != "RecoveryRequired" {
+		status.Conditions = []metav1.Condition{stableCondition(previous, object.Generation, metav1.ConditionFalse, "Deleting", "PlatformEnvironment deletion is waiting for runtime prune and infrastructure removal.")}
+	}
 	if !reflect.DeepEqual(object.Status, status) {
 		object.Status = status
 		if err := r.Status().Update(ctx, object); err != nil {
@@ -453,11 +458,35 @@ func (r *PlatformEnvironmentReconciler) reconcileDelete(ctx context.Context, obj
 			}
 			return ctrl.Result{RequeueAfter: environmentRequeue}, nil
 		}
-		if stackFound && hasActiveMutatingApply(ctx, r, &stack) {
-			return ctrl.Result{RequeueAfter: environmentRequeue}, nil
-		}
-		if stackFound && stackConditionReason(&stack) == "RecoveryRequired" {
-			return r.setEnvironmentCondition(ctx, object, "RecoveryRequired", "Destroy is blocked until the Apply mutation outcome is observed and reconciled.", metav1.ConditionUnknown)
+		if stackFound {
+			reader := r.APIReader
+			if reader == nil {
+				reader = r.Client
+			}
+			applies, err := stackApplies(ctx, reader, &stack)
+			if err != nil {
+				return ctrl.Result{}, err
+			}
+			for _, apply := range applies {
+				if applyActive(apply) {
+					return ctrl.Result{RequeueAfter: environmentRequeue}, nil
+				}
+			}
+			uncertain, _, err := recoveryFrontier(applies)
+			if err != nil {
+				return r.setEnvironmentCondition(ctx, object, "RecoveryRequired", err.Error(), metav1.ConditionUnknown)
+			}
+			if uncertain != nil {
+				condition := findCondition(stack.Status.Conditions, ConditionReady)
+				_, requested := recoveryRequested(&stack, uncertain)
+				if !requested || condition == nil || condition.ObservedGeneration != stack.Generation || condition.Reason != "RecoveryRuntimePruneAllowed" {
+					result, err := r.setEnvironmentCondition(ctx, object, "RecoveryRequired", "Waiting for an authorized observation of the uncertain mutation before runtime cleanup.", metav1.ConditionUnknown)
+					if err == nil {
+						result.RequeueAfter = environmentRequeue
+					}
+					return result, err
+				}
+			}
 		}
 		if child.DeletionTimestamp.IsZero() {
 			if err := r.Delete(ctx, &child); err != nil && !apierrors.IsNotFound(err) {
@@ -497,36 +526,6 @@ func (r *PlatformEnvironmentReconciler) reconcileDelete(ctx context.Context, obj
 		}
 	}
 	return ctrl.Result{}, nil
-}
-
-func hasActiveMutatingApply(ctx context.Context, reconciler *PlatformEnvironmentReconciler, stack *platformv1alpha1.InfraStack) bool {
-	if reconciler == nil || stack == nil {
-		return false
-	}
-	var runs platformv1alpha1.TerraformRunList
-	if err := reconciler.List(ctx, &runs, client.InNamespace(stack.Namespace)); err != nil {
-		return true
-	}
-	for index := range runs.Items {
-		run := &runs.Items[index]
-		if run.Spec.StackRef.Name != stack.Name || run.Spec.Operation != "Apply" {
-			continue
-		}
-		if run.Status.ExecutionOutcome == "" || run.Status.ExecutionOutcome == "Pending" || run.Status.ExecutionOutcome == "Running" {
-			return true
-		}
-	}
-	return false
-}
-
-func stackConditionReason(stack *platformv1alpha1.InfraStack) string {
-	if stack == nil {
-		return ""
-	}
-	if condition := findCondition(stack.Status.Conditions, ConditionReady); condition != nil {
-		return condition.Reason
-	}
-	return ""
 }
 
 func (r *PlatformEnvironmentReconciler) SetupWithManager(manager ctrl.Manager) error {
@@ -632,10 +631,14 @@ func hasForeignController(object metav1.Object, parent metav1.Object, kind strin
 }
 
 func (r *PlatformEnvironmentReconciler) setEnvironmentCondition(ctx context.Context, object *platformv1alpha1.PlatformEnvironment, reason, message string, status metav1.ConditionStatus) (ctrl.Result, error) {
-	object.Status.ObservedGeneration = object.Generation
-	object.Status.Conditions = []metav1.Condition{stableCondition(findCondition(object.Status.Conditions, ConditionReady), object.Generation, status, reason, message)}
-	if err := r.Status().Update(ctx, object); err != nil {
-		return ctrl.Result{}, err
+	next := object.Status
+	next.ObservedGeneration = object.Generation
+	next.Conditions = []metav1.Condition{stableCondition(findCondition(object.Status.Conditions, ConditionReady), object.Generation, status, reason, message)}
+	if !reflect.DeepEqual(object.Status, next) {
+		object.Status = next
+		if err := r.Status().Update(ctx, object); err != nil {
+			return ctrl.Result{}, err
+		}
 	}
 	return ctrl.Result{RequeueAfter: environmentRequeue}, nil
 }

@@ -1,0 +1,5 @@
+# Preserve the exact pre-publication fingerprint input, including its CRLF encoding.
+docs/evidence/source-files.json -text whitespace=cr-at-eol
+
+# Unified patch context lines start with a space, including blank lines and tabs.
+config/halter/readiness.patch -text whitespace=-blank-at-eol,-space-before-tab,cr-at-eol

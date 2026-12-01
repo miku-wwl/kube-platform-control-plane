@@ -8,11 +8,14 @@ import (
 	"fmt"
 	"strings"
 
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
+	"k8s.io/apimachinery/pkg/util/sets"
 	"k8s.io/client-go/dynamic"
+	"k8s.io/client-go/util/csaupgrade"
 )
 
 const managedByLabel = "platform.example.io/managed-by"
@@ -70,18 +73,55 @@ func Apply(ctx context.Context, client dynamic.Interface, gvr schema.GroupVersio
 		labels[ownershipIDLabel] = fieldManager
 	}
 	object.SetLabels(labels)
-	encoded, err := json.Marshal(object.Object)
-	if err != nil {
-		return nil, err
-	}
-	force := false
 	var resource dynamic.ResourceInterface
 	if object.GetNamespace() != "" {
 		resource = client.Resource(gvr).Namespace(object.GetNamespace())
 	} else {
 		resource = client.Resource(gvr)
 	}
+	if _, supplied := object.Object["status"]; supplied {
+		return nil, fmt.Errorf("runtime desired objects cannot set status")
+	}
+	object.SetManagedFields(nil)
+	live, err := resource.Get(ctx, object.GetName(), metav1.GetOptions{})
+	if apierrors.IsNotFound(err) {
+		return resource.Create(ctx, object, metav1.CreateOptions{FieldManager: fieldManager})
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !OwnsRuntimeObject(live, labels[ownershipIDLabel]) || !live.GetDeletionTimestamp().IsZero() {
+		return nil, fmt.Errorf("runtime object %s/%s is unavailable or has a different owner", object.GetNamespace(), object.GetName())
+	}
+	// Create is an Update manager entry in Kubernetes even when it names the
+	// same manager. Move that entry to Apply with the live resourceVersion.
+	// Retain the separate ownership of every other manager and subresource.
+	migration, err := csaupgrade.UpgradeManagedFieldsPatch(live, sets.New(fieldManager), fieldManager)
+	if err != nil {
+		return nil, fmt.Errorf("prepare runtime field ownership migration: %w", err)
+	}
+	if len(migration) > 0 {
+		uid := live.GetUID()
+		live, err = resource.Patch(ctx, object.GetName(), types.JSONPatchType, migration, metav1.PatchOptions{})
+		if err != nil {
+			return nil, fmt.Errorf("migrate runtime field ownership: %w", err)
+		}
+		if live.GetUID() != uid || !OwnsRuntimeObject(live, labels[ownershipIDLabel]) || !live.GetDeletionTimestamp().IsZero() {
+			return nil, fmt.Errorf("runtime object %s/%s changed ownership during migration", object.GetNamespace(), object.GetName())
+		}
+	}
+	object.SetResourceVersion(live.GetResourceVersion())
+	encoded, err := json.Marshal(object.Object)
+	if err != nil {
+		return nil, err
+	}
+	force := false
 	return resource.Patch(ctx, object.GetName(), types.ApplyPatchType, encoded, metav1.PatchOptions{FieldManager: fieldManager, Force: &force})
+}
+
+func OwnsRuntimeObject(object *unstructured.Unstructured, owner string) bool {
+	labels := object.GetLabels()
+	return owner != "" && labels[managedByLabel] == "platform-control-plane" && labels[ownershipIDLabel] == owner
 }
 
 func ValidateRuntimeObject(object *unstructured.Unstructured) error {

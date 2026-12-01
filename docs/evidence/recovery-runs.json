@@ -1,0 +1,4283 @@
+{
+  "source": "Redacted local run receipts",
+  "experiments": [
+    {
+      "lane": "Recovery",
+      "name": "recovery-1",
+      "declared": {
+        "management": "kpcp-cont-8cf49ead-m",
+        "target": "kpcp-cont-8cf49ead-t",
+        "source": "0eab0368c66e2a9abbac8522007f659205697d96",
+        "partial": "4b4d4d50e70109fdc403fa79510920814369f4a9",
+        "alternate": "62bac872dfab8015da4b6240fda9107f76d58c3f"
+      },
+      "coreEvidence": null,
+      "guard": {
+        "lease": "20261130-223701-ed0d865c",
+        "eventsSHA256": "340646f5a9533ac5cf354d4ca995551424b86b2fd6933b76c69cca47631693b2",
+        "events": [
+          {
+            "event": "host-admission",
+            "localTime": "2026-11-30T22:37:09.6940843+13:00",
+            "detail": {
+              "go": true,
+              "blockers": [],
+              "diskGrowthGiB": 15.0,
+              "stageWindowsGiB": 2.0,
+              "stageWslGiB": 2.5,
+              "host": {
+                "CFreeGiB": 72.39,
+                "DFreeGiB": 81.15,
+                "HostMemoryGiB": 11.7978515625,
+                "WslMemoryGiB": 11.271709442138672,
+                "DockerVersion": "29.9.3",
+                "HistoricalNodesRunning": [],
+                "Persistence": true,
+                "LicenseActivated": true
+              }
+            }
+          },
+          {
+            "event": "lease-acquired",
+            "localTime": "2026-11-30T22:37:10.0254112+13:00",
+            "detail": {}
+          },
+          {
+            "event": "stage-started",
+            "localTime": "2026-11-30T22:37:12.1561554+13:00",
+            "detail": {
+              "file": "Bootstrap.ps1",
+              "kind": "bootstrap"
+            }
+          },
+          {
+            "event": "stage-exited",
+            "localTime": "2026-11-30T22:38:32.7396148+13:00",
+            "detail": {
+              "outcome": null,
+              "phase": "mutation",
+              "acknowledged": false,
+              "exitCode": 1,
+              "kind": "bootstrap"
+            }
+          },
+          {
+            "event": "lease-retained",
+            "localTime": "2026-11-30T22:38:32.7481794+13:00",
+            "detail": {
+              "phase": "bootstrap",
+              "exception": "RuntimeException"
+            }
+          }
+        ],
+        "samples": {
+          "count": 5,
+          "minWindowsGiB": 10.685546875,
+          "minWslGiB": 10.69100570678711,
+          "minCFreeGiB": 72.38,
+          "minDFreeGiB": 81.67,
+          "maxDGrowthGiB": 0.0,
+          "maxVhdxGrowthGiB": 0.0,
+          "stopObservations": [],
+          "levels": {
+            "OK": 5,
+            "WARNING": 0,
+            "STOP": 0,
+            "EMERGENCY": 0
+          }
+        }
+      },
+      "otherGuardAttempts": [],
+      "images": null,
+      "testDriver": null,
+      "egress": null,
+      "cleanup": null,
+      "logs": {},
+      "staticChecks": null,
+      "bootstrapResume": null,
+      "memoryReclaim": null,
+      "rawfileProvenance": null,
+      "rawfileDevices": null,
+      "halterCheckpoint": null,
+      "halterExporter": null,
+      "closedWorkspaces": null,
+      "halterBuilds": [],
+      "retainedIncident": null,
+      "retainedParking": null,
+      "retainedState": null,
+      "suspendedEchoJob": null,
+      "parkedUnusedPeer": null,
+      "convergenceVerified": null,
+      "coreCheckpoint": null,
+      "bootstrapStorageClosed": null,
+      "cooperativeStop": null,
+      "reusedRecovery": null,
+      "reusedImmutableBaseline": null,
+      "reusedMultiTargetBaseline": null,
+      "sameCandidateBaseline": null,
+      "probeRefresh": null,
+      "providerMirror": null,
+      "windowsProviderCache": null,
+      "reconciledProviderMirror": null,
+      "releasedProviderMirror": null,
+      "mergedCoreAndRecovery": null,
+      "coreClosingAdmission": null,
+      "reusedStartupAndStatic": null,
+      "coreFreeze": null,
+      "priorCoreSegment": null,
+      "cumulativeBudget": null,
+      "mirrorRecycled": null,
+      "halterCandidateImages": null,
+      "halterFinalLifecycle": null,
+      "halterRetainedReadOnly": null,
+      "admissionReconciliation": null,
+      "scopedCgroupReclaim": null,
+      "privateRoutes": null,
+      "mountedPrivateRoutes": null,
+      "restorations": [],
+      "independentReview": null,
+      "postParkingHost": null,
+      "finalHost": null,
+      "cumulativeHalterBudget": null,
+      "continuedHalterCheckpoint": null,
+      "isolationNamespaceCheckpoint": null,
+      "halterSetupRevalidated": null,
+      "liveOperatorAndStorage": null,
+      "shardContractionCheckpoint": null,
+      "rollingRepairCheckpoint": null,
+      "rollingOperatorRepair": null,
+      "observedPlannedHandoffs": null,
+      "renewedNoChange": null,
+      "offlinePackagingCheckpoint": null,
+      "completedHalterBody": null,
+      "halterBootstrapArchiveResume": null,
+      "halterBootstrapProvider": null,
+      "regenerableCacheReleased": null,
+      "clusterIdentities": {
+        "kpcp-cont-8cf49ead-m": {
+          "uid": "6b71593c-9251-4adc-a1dd-c07ff027a9de",
+          "privateIP": "kind-route-1.invalid",
+          "nodes": {
+            "kpcp-cont-8cf49ead-m-control-plane": "8f11492936ad8a3f65058bf7ddffb47ae8b688cf981379fdb67240270932248b"
+          }
+        }
+      },
+      "testStorage": []
+    },
+    {
+      "lane": "Recovery",
+      "name": "recovery-2",
+      "declared": {
+        "management": "kpcp-cont-e5e2affb-m",
+        "target": "kpcp-cont-e5e2affb-t",
+        "source": "0eab0368c66e2a9abbac8522007f659205697d96",
+        "partial": "4b4d4d50e70109fdc403fa79510920814369f4a9",
+        "alternate": "62bac872dfab8015da4b6240fda9107f76d58c3f"
+      },
+      "coreEvidence": null,
+      "guard": {
+        "lease": "20261130-224101-c9c329ad",
+        "eventsSHA256": "34f2c52eb1b4730590f24e5fdb31ab2de25071a6b47413beb4f57c0eee518ac1",
+        "events": [
+          {
+            "event": "host-admission",
+            "localTime": "2026-11-30T22:41:09.5307319+13:00",
+            "detail": {
+              "go": true,
+              "blockers": [],
+              "diskGrowthGiB": 15.0,
+              "stageWindowsGiB": 2.0,
+              "stageWslGiB": 2.5,
+              "host": {
+                "CFreeGiB": 72.38,
+                "DFreeGiB": 81.67,
+                "HostMemoryGiB": 11.98828125,
+                "WslMemoryGiB": 11.23898696899414,
+                "DockerVersion": "29.9.3",
+                "HistoricalNodesRunning": [],
+                "Persistence": true,
+                "LicenseActivated": true
+              }
+            }
+          },
+          {
+            "event": "lease-acquired",
+            "localTime": "2026-11-30T22:41:09.9791905+13:00",
+            "detail": {}
+          },
+          {
+            "event": "stage-started",
+            "localTime": "2026-11-30T22:41:12.1262321+13:00",
+            "detail": {
+              "file": "Bootstrap.ps1",
+              "kind": "bootstrap"
+            }
+          },
+          {
+            "event": "stage-exited",
+            "localTime": "2026-11-30T22:43:38.8660880+13:00",
+            "detail": {
+              "outcome": null,
+              "phase": "mutation",
+              "acknowledged": false,
+              "exitCode": 1,
+              "kind": "bootstrap"
+            }
+          },
+          {
+            "event": "lease-retained",
+            "localTime": "2026-11-30T22:43:38.8733207+13:00",
+            "detail": {
+              "phase": "bootstrap",
+              "exception": "RuntimeException"
+            }
+          }
+        ],
+        "samples": {
+          "count": 9,
+          "minWindowsGiB": 10.9130859375,
+          "minWslGiB": 10.665584564208984,
+          "minCFreeGiB": 72.38,
+          "minDFreeGiB": 81.66,
+          "maxDGrowthGiB": 0.0,
+          "maxVhdxGrowthGiB": 0.0,
+          "stopObservations": [],
+          "levels": {
+            "OK": 9,
+            "WARNING": 0,
+            "STOP": 0,
+            "EMERGENCY": 0
+          }
+        }
+      },
+      "otherGuardAttempts": [],
+      "images": null,
+      "testDriver": null,
+      "egress": null,
+      "cleanup": null,
+      "logs": {},
+      "staticChecks": null,
+      "bootstrapResume": null,
+      "memoryReclaim": null,
+      "rawfileProvenance": null,
+      "rawfileDevices": null,
+      "halterCheckpoint": null,
+      "halterExporter": null,
+      "closedWorkspaces": null,
+      "halterBuilds": [],
+      "retainedIncident": null,
+      "retainedParking": null,
+      "retainedState": null,
+      "suspendedEchoJob": null,
+      "parkedUnusedPeer": null,
+      "convergenceVerified": null,
+      "coreCheckpoint": null,
+      "bootstrapStorageClosed": null,
+      "cooperativeStop": null,
+      "reusedRecovery": null,
+      "reusedImmutableBaseline": null,
+      "reusedMultiTargetBaseline": null,
+      "sameCandidateBaseline": null,
+      "probeRefresh": null,
+      "providerMirror": null,
+      "windowsProviderCache": null,
+      "reconciledProviderMirror": null,
+      "releasedProviderMirror": null,
+      "mergedCoreAndRecovery": null,
+      "coreClosingAdmission": null,
+      "reusedStartupAndStatic": null,
+      "coreFreeze": null,
+      "priorCoreSegment": null,
+      "cumulativeBudget": null,
+      "mirrorRecycled": null,
+      "halterCandidateImages": null,
+      "halterFinalLifecycle": null,
+      "halterRetainedReadOnly": null,
+      "admissionReconciliation": null,
+      "scopedCgroupReclaim": null,
+      "privateRoutes": null,
+      "mountedPrivateRoutes": null,
+      "restorations": [],
+      "independentReview": null,
+      "postParkingHost": null,
+      "finalHost": null,
+      "cumulativeHalterBudget": null,
+      "continuedHalterCheckpoint": null,
+      "isolationNamespaceCheckpoint": null,
+      "halterSetupRevalidated": null,
+      "liveOperatorAndStorage": null,
+      "shardContractionCheckpoint": null,
+      "rollingRepairCheckpoint": null,
+      "rollingOperatorRepair": null,
+      "observedPlannedHandoffs": null,
+      "renewedNoChange": null,
+      "offlinePackagingCheckpoint": null,
+      "completedHalterBody": null,
+      "halterBootstrapArchiveResume": null,
+      "halterBootstrapProvider": null,
+      "regenerableCacheReleased": null,
+      "clusterIdentities": {
+        "kpcp-cont-e5e2affb-m": {
+          "uid": "8982bf11-0618-4042-87e2-8bce16c9255d",
+          "privateIP": "kind-route-1.invalid",
+          "nodes": {
+            "kpcp-cont-e5e2affb-m-control-plane": "fe535b4cca286073d7ec49e661e9411f53857a646a5227f3584c98d1d85ad70f"
+          }
+        }
+      },
+      "testStorage": []
+    },
+    {
+      "lane": "Recovery",
+      "name": "recovery-3",
+      "declared": {
+        "management": "kpcp-cont-72c44f5b-m",
+        "target": "kpcp-cont-72c44f5b-t",
+        "source": "0eab0368c66e2a9abbac8522007f659205697d96",
+        "partial": "4b4d4d50e70109fdc403fa79510920814369f4a9",
+        "alternate": "62bac872dfab8015da4b6240fda9107f76d58c3f"
+      },
+      "coreEvidence": null,
+      "guard": {
+        "lease": "20261130-224426-3e3aad33",
+        "eventsSHA256": "df771fd2ab91bb0db31093eafa90d558151b70756ddea3ad41beb9d8b4443757",
+        "events": [
+          {
+            "event": "host-admission",
+            "localTime": "2026-11-30T22:44:35.5745794+13:00",
+            "detail": {
+              "go": true,
+              "blockers": [],
+              "diskGrowthGiB": 15.0,
+              "stageWindowsGiB": 2.0,
+              "stageWslGiB": 2.5,
+              "host": {
+                "CFreeGiB": 72.38,
+                "DFreeGiB": 81.65,
+                "HostMemoryGiB": 11.81640625,
+                "WslMemoryGiB": 11.251461029052734,
+                "DockerVersion": "29.9.3",
+                "HistoricalNodesRunning": [],
+                "Persistence": true,
+                "LicenseActivated": true
+              }
+            }
+          },
+          {
+            "event": "lease-acquired",
+            "localTime": "2026-11-30T22:44:35.9089592+13:00",
+            "detail": {}
+          },
+          {
+            "event": "stage-started",
+            "localTime": "2026-11-30T22:44:38.0326787+13:00",
+            "detail": {
+              "file": "Bootstrap.ps1",
+              "kind": "bootstrap"
+            }
+          },
+          {
+            "event": "stage-exited",
+            "localTime": "2026-11-30T22:49:09.2852216+13:00",
+            "detail": {
+              "outcome": "completed",
+              "phase": "boundary",
+              "acknowledged": true,
+              "exitCode": 0,
+              "kind": "bootstrap"
+            }
+          },
+          {
+            "event": "full-admission",
+            "localTime": "2026-11-30T22:49:32.8923944+13:00",
+            "detail": {
+              "go": true,
+              "blockers": [],
+              "host": {
+                "CFreeGiB": 72.36,
+                "DFreeGiB": 81.63,
+                "HostMemoryGiB": 6.6025390625,
+                "WslMemoryGiB": 10.125114440917969,
+                "DockerVersion": "29.9.3",
+                "HistoricalNodesRunning": [],
+                "Persistence": true,
+                "LicenseActivated": true
+              },
+              "experiment": {
+                "uid": "a23bdc34-8fc7-4aa8-a8f9-47cc8767ec2c",
+                "context": "kind-kpcp-cont-72c44f5b-m",
+                "readyNodes": 2,
+                "podEndpoint": "http://host.docker.internal:14566",
+                "configSha256": "ADE655CE0AB887902712299B6E08F1EF5A8922A8ABA008167DA5D53AB5698998",
+                "kubeconfigSha256": "CA04F3762F19C021C641A99F5BBF91EA3C12EB4B2A89051514B5ACDE7B3014DE",
+                "primaryRoute": {
+                  "context": "kind-kpcp-cont-72c44f5b-m",
+                  "clusterUid": "a23bdc34-8fc7-4aa8-a8f9-47cc8767ec2c",
+                  "podUid": "bf6d78b6-4773-45cf-a20d-cc55e663bebb",
+                  "imageId": "docker.io/library/import-2026-11-30@sha256:05dc6e7aeb236eb0421b33903c39a8deac45f0e03cc5630b6b10c8b1a9ccdf8b",
+                  "awsMockAccount": "000000000000"
+                },
+                "secondaryRoute": {
+                  "context": "kind-kpcp-cont-72c44f5b-t",
+                  "clusterUid": "5607a955-538e-4bd9-8af8-9aea21f23139",
+                  "podUid": "d292fba0-c463-4a0e-896d-d8b45bdd21a1",
+                  "imageId": "docker.io/library/import-2026-11-30@sha256:05dc6e7aeb236eb0421b33903c39a8deac45f0e03cc5630b6b10c8b1a9ccdf8b",
+                  "awsMockAccount": "000000000000"
+                },
+                "controllerTLS": {
+                  "sha256": "BF650EE6EF61D51F57CCD8B773BD02E42D694A647D93213868B318E9016029EA",
+                  "routes": [
+                    {
+                      "context": "kind-kpcp-cont-72c44f5b-m",
+                      "clusterUid": "a23bdc34-8fc7-4aa8-a8f9-47cc8767ec2c",
+                      "api": "https://kind-route-1.invalid:6443",
+                      "tlsFromManagementPod": true
+                    },
+                    {
+                      "context": "kind-kpcp-cont-72c44f5b-t",
+                      "clusterUid": "5607a955-538e-4bd9-8af8-9aea21f23139",
+                      "api": "https://kind-route-2.invalid:6443",
+                      "tlsFromManagementPod": true
+                    }
+                  ]
+                },
+                "relay": {
+                  "sha256": "985D7CCB8D6410E1352BE4601ADFE459DE7A9BADAE26BD87C72D3F0CBABD1274",
+                  "podScopeGuards": 2,
+                  "unscopedRequestStatus": 403
+                }
+              }
+            }
+          },
+          {
+            "event": "stage-started",
+            "localTime": "2026-11-30T22:49:48.4157067+13:00",
+            "detail": {
+              "file": "Acceptance.ps1",
+              "kind": "run"
+            }
+          },
+          {
+            "event": "stage-exited",
+            "localTime": "2026-11-30T23:14:22.0724139+13:00",
+            "detail": {
+              "outcome": null,
+              "phase": "mutation",
+              "acknowledged": false,
+              "exitCode": 1,
+              "kind": "run"
+            }
+          },
+          {
+            "event": "lease-retained",
+            "localTime": "2026-11-30T23:14:22.0812835+13:00",
+            "detail": {
+              "phase": "run",
+              "exception": "RuntimeException"
+            }
+          }
+        ],
+        "samples": {
+          "count": 101,
+          "minWindowsGiB": 5.6376953125,
+          "minWslGiB": 9.224384307861328,
+          "minCFreeGiB": 72.32,
+          "minDFreeGiB": 76.08,
+          "maxDGrowthGiB": 6.0,
+          "maxVhdxGrowthGiB": 5.0,
+          "stopObservations": [],
+          "levels": {
+            "OK": 99,
+            "WARNING": 2,
+            "STOP": 0,
+            "EMERGENCY": 0
+          }
+        }
+      },
+      "otherGuardAttempts": [],
+      "images": {
+        "baselineRevision": "71ce17e9d4b29e4d1679ab3a965a29cac7f862f8",
+        "workingSourceSHA256": "ede1e837d82c9debc2082fa17d0844da38d2cda183e31ac342df592a3ac01723",
+        "cluster": "kpcp-cont-72c44f5b-m",
+        "images": {
+          "controller": "docker.io/library/kpcp-controller@sha256:3c367437c1b6613dc0d0332d0d5d4a38aaf17143e924e6bb174cfd3deba3f6cf",
+          "runner": "docker.io/library/kpcp-runner@sha256:2ccc0f9e6765e828dc04fd41c67e06111ca0c8de77f18b16e800c76ca03bfc5f"
+        }
+      },
+      "testDriver": null,
+      "egress": {
+        "destination": "192.0.2.1:443",
+        "node": "kpcp-cont-72c44f5b-m-control-plane",
+        "before": "0        0 REJECT     all  --  *      *       0.0.0.0/0            0.0.0.0/0            reject-with icmp-admin-prohibited",
+        "after": "1       60 REJECT     all  --  *      *       0.0.0.0/0            0.0.0.0/0            reject-with icmp-admin-prohibited"
+      },
+      "cleanup": null,
+      "logs": {
+        "acceptance.log": {
+          "sha256": "8a8c588edadff7dc35bbc32188b6e69e97ca70e3dbbca885047ebc47ec7665cc",
+          "tests": [
+            "--- FAIL: TestLifecycle (1458.43s)",
+            "--- FAIL: TestLifecycle/FinalSafety (1437.25s)",
+            "--- PASS: TestLifecycle/FinalSafety/F01_PartialDestroyApply (164.22s)",
+            "--- PASS: TestLifecycle/FinalSafety/F02_F03_MissingDestroyTerminal (184.15s)",
+            "--- PASS: TestLifecycle/FinalSafety/E04_AmbiguousApply (104.37s)",
+            "--- PASS: TestLifecycle/FinalSafety/E05_PartialApply (83.86s)",
+            "--- FAIL: TestLifecycle/FinalSafety/F04_RecoveryAndCleanup (750.90s)",
+            "--- PASS: TestLifecycle/FinalSafety/F04_RecoveryAndCleanup/f-partial (210.76s)",
+            "--- FAIL: TestLifecycle/FinalSafety/F04_RecoveryAndCleanup/f-terminal (180.04s)",
+            "--- FAIL: TestLifecycle/FinalSafety/F04_RecoveryAndCleanup/e-ambiguous (180.05s)",
+            "--- FAIL: TestLifecycle/FinalSafety/F04_RecoveryAndCleanup/e-partial (180.05s)",
+            "--- PASS: TestLifecycle/FinalSafety/F_ApplySucceededBeforeConvergence (149.75s)"
+          ],
+          "exitSummary": "FAIL"
+        }
+      },
+      "staticChecks": null,
+      "bootstrapResume": null,
+      "memoryReclaim": null,
+      "rawfileProvenance": null,
+      "rawfileDevices": null,
+      "halterCheckpoint": null,
+      "halterExporter": null,
+      "closedWorkspaces": null,
+      "halterBuilds": [],
+      "retainedIncident": {
+        "namespace": "kpcp-1796032195780847600",
+        "management": "kpcp-cont-72c44f5b-m",
+        "observedUtc": "2026-11-30T10:14:48.4341844Z",
+        "jobs": 11,
+        "nonTerminalJobs": [],
+        "terminalJobs": [
+          {
+            "name": "e-ambiguous-infra-plan-1",
+            "uid": "6089ba32-6b62-430b-ac12-924e2146ac36",
+            "runner": "runner",
+            "conditions": [
+              {
+                "type": "SuccessCriteriaMet",
+                "reason": "CompletionsReached"
+              },
+              {
+                "type": "Complete",
+                "reason": "CompletionsReached"
+              }
+            ]
+          },
+          {
+            "name": "e-ambiguous-infra-plan-1-apply-2aec5cde64",
+            "uid": "f3222566-fa48-4218-a593-d5839d894de6",
+            "runner": "runner",
+            "conditions": [
+              {
+                "type": "FailureTarget",
+                "reason": "BackoffLimitExceeded"
+              },
+              {
+                "type": "Failed",
+                "reason": "BackoffLimitExceeded"
+              }
+            ]
+          },
+          {
+            "name": "e-ambiguous-infra-recovery-3-adbeb81496aba9f2",
+            "uid": "da5e14a9-d13d-4c2e-a3e3-a95db7af3d80",
+            "runner": "runner",
+            "conditions": [
+              {
+                "type": "SuccessCriteriaMet",
+                "reason": "CompletionsReached"
+              },
+              {
+                "type": "Complete",
+                "reason": "CompletionsReached"
+              }
+            ]
+          },
+          {
+            "name": "e-partial-infra-plan-1",
+            "uid": "a39e9b2f-6255-4985-9a05-97296fd4e552",
+            "runner": "runner",
+            "conditions": [
+              {
+                "type": "SuccessCriteriaMet",
+                "reason": "CompletionsReached"
+              },
+              {
+                "type": "Complete",
+                "reason": "CompletionsReached"
+              }
+            ]
+          },
+          {
+            "name": "e-partial-infra-plan-1-apply-66b748aaf2",
+            "uid": "d250ac66-807a-406b-b4df-879b441f4d3c",
+            "runner": "runner",
+            "conditions": [
+              {
+                "type": "FailureTarget",
+                "reason": "BackoffLimitExceeded"
+              },
+              {
+                "type": "Failed",
+                "reason": "BackoffLimitExceeded"
+              }
+            ]
+          },
+          {
+            "name": "e-partial-infra-recovery-3-5b9540903adff040",
+            "uid": "911030b3-cc77-4037-9f7d-7ba150f8666f",
+            "runner": "runner",
+            "conditions": [
+              {
+                "type": "SuccessCriteriaMet",
+                "reason": "CompletionsReached"
+              },
+              {
+                "type": "Complete",
+                "reason": "CompletionsReached"
+              }
+            ]
+          },
+          {
+            "name": "f-terminal-infra-destroy-plan-3",
+            "uid": "65f8f682-715b-4cd3-96d5-90c1785c7797",
+            "runner": "runner",
+            "conditions": [
+              {
+                "type": "SuccessCriteriaMet",
+                "reason": "CompletionsReached"
+              },
+              {
+                "type": "Complete",
+                "reason": "CompletionsReached"
+              }
+            ]
+          },
+          {
+            "name": "f-terminal-infra-destroy-plan-3-apply-3572bac112",
+            "uid": "214a8900-943c-4215-ba5e-f87568472bdd",
+            "runner": "runner",
+            "conditions": [
+              {
+                "type": "FailureTarget",
+                "reason": "BackoffLimitExceeded"
+              },
+              {
+                "type": "Failed",
+                "reason": "BackoffLimitExceeded"
+              }
+            ]
+          },
+          {
+            "name": "f-terminal-infra-plan-1",
+            "uid": "3f1b34b8-f4d9-48a2-9a3b-c3a8f637ca49",
+            "runner": "runner",
+            "conditions": [
+              {
+                "type": "SuccessCriteriaMet",
+                "reason": "CompletionsReached"
+              },
+              {
+                "type": "Complete",
+                "reason": "CompletionsReached"
+              }
+            ]
+          },
+          {
+            "name": "f-terminal-infra-plan-1-apply-62f0db521e",
+            "uid": "e73593c3-b633-413c-a3bc-48c65281ac40",
+            "runner": "runner",
+            "conditions": [
+              {
+                "type": "SuccessCriteriaMet",
+                "reason": "CompletionsReached"
+              },
+              {
+                "type": "Complete",
+                "reason": "CompletionsReached"
+              }
+            ]
+          },
+          {
+            "name": "f-terminal-infra-recovery-3-a21917c7de60ffa1",
+            "uid": "97e28751-b5a7-4b0a-a88c-ee09335ee33c",
+            "runner": "runner",
+            "conditions": [
+              {
+                "type": "FailureTarget",
+                "reason": "DeadlineExceeded"
+              },
+              {
+                "type": "Failed",
+                "reason": "DeadlineExceeded"
+              }
+            ]
+          }
+        ],
+        "missingRunnerEvents": [
+          {
+            "job": "e-ambiguous-infra-recovery-3-adbeb81496aba9f2",
+            "uid": "da5e14a9-d13d-4c2e-a3e3-a95db7af3d80",
+            "reason": "FailedCreate",
+            "occurrences": 11,
+            "observed": "2026-11-30T10:10:47Z",
+            "failure": "Error creating: pods \"e-ambiguous-infra-recovery-3-adbeb81496aba9f2-\" is forbidden: error looking up service account kpcp-1796032195780847600/runner: serviceaccount \"runner\" not found"
+          },
+          {
+            "job": "e-partial-infra-recovery-3-5b9540903adff040",
+            "uid": "911030b3-cc77-4037-9f7d-7ba150f8666f",
+            "reason": "FailedCreate",
+            "occurrences": 8,
+            "observed": "2026-11-30T10:10:47Z",
+            "failure": "Error creating: pods \"e-partial-infra-recovery-3-5b9540903adff040-\" is forbidden: error looking up service account kpcp-1796032195780847600/runner: serviceaccount \"runner\" not found"
+          },
+          {
+            "job": "f-terminal-infra-recovery-3-a21917c7de60ffa1",
+            "uid": "97e28751-b5a7-4b0a-a88c-ee09335ee33c",
+            "reason": "FailedCreate",
+            "occurrences": 13,
+            "observed": "2026-11-30T10:09:47Z",
+            "failure": "Error creating: pods \"f-terminal-infra-recovery-3-a21917c7de60ffa1-\" is forbidden: error looking up service account kpcp-1796032195780847600/runner: serviceaccount \"runner\" not found"
+          }
+        ],
+        "deployments": [
+          {
+            "name": "kpcp-1796032195780847600-controller",
+            "uid": "44835195-668c-4508-abd1-dcb3adb987e9",
+            "replicas": 0,
+            "readyReplicas": null
+          }
+        ]
+      },
+      "retainedParking": {
+        "parked": [
+          {
+            "cluster": "kpcp-cont-72c44f5b-m",
+            "kubeUID": "a23bdc34-8fc7-4aa8-a8f9-47cc8767ec2c",
+            "node": "kpcp-cont-72c44f5b-m-control-plane",
+            "dockerID": "3b73d11d37b838b1f372a57f8e946b5fa723384523494ff948d522ce77915c7a"
+          },
+          {
+            "cluster": "kpcp-cont-72c44f5b-t",
+            "kubeUID": "5607a955-538e-4bd9-8af8-9aea21f23139",
+            "node": "kpcp-cont-72c44f5b-t-control-plane",
+            "dockerID": "811dbb6286429ea9a91fb53064d051ce92d9e1cfe6a7423e0eed674f769917f0"
+          }
+        ],
+        "retainedBucketNames": [
+          "kpcp-1796032195780847600",
+          "kpcp-1796032195780847600-e-ambiguous-cloud",
+          "kpcp-1796032195780847600-e-partial-cloud",
+          "kpcp-1796032195780847600-state"
+        ],
+        "retainedObjectCount": 6,
+        "closedLease": "20261130-224426-3e3aad33",
+        "normalDestroyCompleted": false
+      },
+      "retainedState": [
+        {
+          "workspace": "e-ambiguous",
+          "key": "env:/e-ambiguous/kpcp-1796032195780847600/state.tfstate",
+          "lineage": "8cc581f2-002d-803b-7b03-973dd17274b7",
+          "serial": 2,
+          "sha256": "2F8909FE06DE997509596267FBD23456D0D66F24925A58BA336D203C540FEC46",
+          "resourceIDs": [
+            "kpcp-1796032195780847600-e-ambiguous-cloud"
+          ]
+        },
+        {
+          "workspace": "e-partial",
+          "key": "env:/e-partial/kpcp-1796032195780847600/state.tfstate",
+          "lineage": "e8470198-1239-4715-8314-e5bf9f3ee5ed",
+          "serial": 2,
+          "sha256": "6A6DE519FC7547814B7A422319DB8968467761C241D64906CAFD5257B1CFC630",
+          "resourceIDs": [
+            "kpcp-1796032195780847600-e-partial-cloud"
+          ]
+        },
+        {
+          "workspace": "f-partial",
+          "key": "env:/f-partial/kpcp-1796032195780847600/state.tfstate",
+          "lineage": "d56163d5-ed61-e1d3-c563-a1d2b051d136",
+          "serial": 5,
+          "sha256": "5407E0EAE2DB8839905738905E62856ECD6E8CD8FFE2AC43467328397A72EA52",
+          "resourceIDs": []
+        },
+        {
+          "workspace": "f-raced",
+          "key": "env:/f-raced/kpcp-1796032195780847600/state.tfstate",
+          "lineage": "557594c4-df1b-d1e0-d5b2-631b8a5e1994",
+          "serial": 3,
+          "sha256": "99AC6B6F0432F496903C2D508880826120141AE513E29557F491CF811EAB456D",
+          "resourceIDs": []
+        },
+        {
+          "workspace": "f-terminal",
+          "key": "env:/f-terminal/kpcp-1796032195780847600/state.tfstate",
+          "lineage": "4383ca74-a0fc-925b-4486-2bc6eb7ff88b",
+          "serial": 3,
+          "sha256": "77339CF6F14085CD100ACEBA5CE1E37CAEB7ACE40EC3B03AB92B81AEB006D69A",
+          "resourceIDs": []
+        }
+      ],
+      "suspendedEchoJob": null,
+      "parkedUnusedPeer": null,
+      "convergenceVerified": null,
+      "coreCheckpoint": null,
+      "bootstrapStorageClosed": null,
+      "cooperativeStop": null,
+      "reusedRecovery": null,
+      "reusedImmutableBaseline": null,
+      "reusedMultiTargetBaseline": null,
+      "sameCandidateBaseline": null,
+      "probeRefresh": null,
+      "providerMirror": null,
+      "windowsProviderCache": null,
+      "reconciledProviderMirror": null,
+      "releasedProviderMirror": null,
+      "mergedCoreAndRecovery": null,
+      "coreClosingAdmission": null,
+      "reusedStartupAndStatic": null,
+      "coreFreeze": null,
+      "priorCoreSegment": null,
+      "cumulativeBudget": null,
+      "mirrorRecycled": null,
+      "halterCandidateImages": null,
+      "halterFinalLifecycle": null,
+      "halterRetainedReadOnly": null,
+      "admissionReconciliation": null,
+      "scopedCgroupReclaim": null,
+      "privateRoutes": null,
+      "mountedPrivateRoutes": null,
+      "restorations": [],
+      "independentReview": null,
+      "postParkingHost": null,
+      "finalHost": null,
+      "cumulativeHalterBudget": null,
+      "continuedHalterCheckpoint": null,
+      "isolationNamespaceCheckpoint": null,
+      "halterSetupRevalidated": null,
+      "liveOperatorAndStorage": null,
+      "shardContractionCheckpoint": null,
+      "rollingRepairCheckpoint": null,
+      "rollingOperatorRepair": null,
+      "observedPlannedHandoffs": null,
+      "renewedNoChange": null,
+      "offlinePackagingCheckpoint": null,
+      "completedHalterBody": null,
+      "halterBootstrapArchiveResume": null,
+      "halterBootstrapProvider": null,
+      "regenerableCacheReleased": null,
+      "gateReceipts": [
+        {
+          "file": "kpcp-1796032195780847600-e04-ambiguous-apply-result.json",
+          "sha256": "9feb32e920e68146bb9af5c68d28c734369466e152c6570c7b7d13b66436eb12",
+          "at": "2026-11-30T09:57:49.5520269Z",
+          "runID": "kpcp-1796032195780847600",
+          "sourceSHA": "ede1e837d82c9debc2082fa17d0844da38d2cda183e31ac342df592a3ac01723",
+          "test": "TestLifecycle/FinalSafety/E04_AmbiguousApply",
+          "plan": {
+            "name": "e-ambiguous-infra-plan-1",
+            "namespace": "kpcp-1796032195780847600",
+            "uid": "32f3e3d0-6ef6-4b17-8b89-33b43a39bbef",
+            "generation": 1,
+            "approved": {
+              "operation": "Plan",
+              "planMode": "Reconcile",
+              "workspace": "e-ambiguous",
+              "executionContextDigest": "sha256:4ced20b806305890b45e9325c55a5f679cd9b9f1a644d9f1df616a67aae67c35",
+              "runnerImageDigest": "docker.io/library/kpcp-runner@sha256:2ccc0f9e6765e828dc04fd41c67e06111ca0c8de77f18b16e800c76ca03bfc5f",
+              "runnerServiceAccountName": "runner",
+              "runnerServiceAccountIdentityDigest": "sha256:c63248bce7c3e15540b98c04f9bafe5bdd8f991a226525912147356e2a3e7fd0"
+            },
+            "executor": {
+              "image": "docker.io/library/kpcp-runner@sha256:2ccc0f9e6765e828dc04fd41c67e06111ca0c8de77f18b16e800c76ca03bfc5f",
+              "terraformVersion": "1.14.0"
+            },
+            "source": {
+              "type": "GitCommit",
+              "revision": "0eab0368c66e2a9abbac8522007f659205697d96"
+            },
+            "result": {
+              "executionOutcome": "ChangesPresent",
+              "jobUID": "6089ba32-6b62-430b-ac12-924e2146ac36",
+              "evidenceCaptured": true,
+              "mutationClassification": "NoMutation",
+              "planDigest": "sha256:ae79f77aa2bb18cd5aa65250ae957881e8047b9268276b2848722150f88c27bc",
+              "planReportDigest": "sha256:9e93b017df1aeb406909ac5381fbca97fe3c9d0a0d6b4bee298a746e336d39bf",
+              "terminalResultDigest": "sha256:cb3b0f1dba3b011ad0e77cd5c891f565d0e4be3e1115fe7e344a4cb36ab5eb38"
+            }
+          },
+          "apply": {
+            "name": "e-ambiguous-infra-plan-1-apply-2aec5cde64",
+            "namespace": "kpcp-1796032195780847600",
+            "uid": "446ef105-9c09-4218-b780-2b5f8ca53f79",
+            "generation": 1,
+            "approved": {
+              "operation": "Apply",
+              "planMode": "Reconcile",
+              "workspace": "e-ambiguous",
+              "planRunUID": "32f3e3d0-6ef6-4b17-8b89-33b43a39bbef",
+              "approvalUID": "d73a64a1-deea-4d9f-92f3-3a90de05c7e7",
+              "planDigest": "sha256:ae79f77aa2bb18cd5aa65250ae957881e8047b9268276b2848722150f88c27bc",
+              "planReportDigest": "sha256:9e93b017df1aeb406909ac5381fbca97fe3c9d0a0d6b4bee298a746e336d39bf",
+              "backendConfigArtifactDigest": "sha256:b9e4daa85b19ab4b0c050013fb716463579cc00bcfed26b3bb1f05d763bf10ef",
+              "executionContextDigest": "sha256:4ced20b806305890b45e9325c55a5f679cd9b9f1a644d9f1df616a67aae67c35",
+              "runnerImageDigest": "docker.io/library/kpcp-runner@sha256:2ccc0f9e6765e828dc04fd41c67e06111ca0c8de77f18b16e800c76ca03bfc5f",
+              "runnerServiceAccountName": "runner",
+              "runnerServiceAccountIdentityDigest": "sha256:c63248bce7c3e15540b98c04f9bafe5bdd8f991a226525912147356e2a3e7fd0"
+            },
+            "executor": {
+              "image": "docker.io/library/kpcp-runner@sha256:2ccc0f9e6765e828dc04fd41c67e06111ca0c8de77f18b16e800c76ca03bfc5f",
+              "terraformVersion": "1.14.0"
+            },
+            "source": {
+              "type": "RetainedBundle",
+              "digest": "sha256:6aa19a8a1b550843dec2ba208b81a1e907702da491466588bd2cf3e1b19abe30"
+            },
+            "result": {
+              "executionOutcome": "Indeterminate",
+              "jobUID": "f3222566-fa48-4218-a593-d5839d894de6"
+            }
+          },
+          "jobUID": "f3222566-fa48-4218-a593-d5839d894de6",
+          "cloudBefore": {
+            "kpcp-1796032195780847600-e-ambiguous-cloud": false
+          },
+          "cloudAfter": {
+            "kpcp-1796032195780847600-e-ambiguous-cloud": true
+          },
+          "applyCount": 1
+        },
+        {
+          "file": "kpcp-1796032195780847600-e04-ambiguous-apply-retained.json",
+          "sha256": "4ce22f4cb0ca5367e9b0ebe11b75bee4797398f0ade4b7e4899c01bf1edfe8ca",
+          "at": "2026-11-30T09:57:49.5501639Z",
+          "runID": "kpcp-1796032195780847600",
+          "sourceSHA": "ede1e837d82c9debc2082fa17d0844da38d2cda183e31ac342df592a3ac01723",
+          "test": "TestLifecycle/FinalSafety/E04_AmbiguousApply",
+          "stack": {
+            "name": "e-ambiguous-infra",
+            "namespace": "kpcp-1796032195780847600",
+            "uid": "1d4fa945-8f93-4e17-841f-032ef8479047",
+            "generation": 1,
+            "finalizers": [
+              "platform.example.io/infrastack-finalizer"
+            ]
+          },
+          "environment": {
+            "name": "e-ambiguous",
+            "namespace": "kpcp-1796032195780847600",
+            "uid": "5afe972e-4dff-4878-8da6-d5293bc78b81",
+            "generation": 2,
+            "deletionTimestamp": "2026-11-30T09:57:49Z",
+            "finalizers": [
+              "platform.example.io/platformenvironment-finalizer"
+            ]
+          }
+        },
+        {
+          "file": "kpcp-1796032195780847600-e05-partial-apply-result.json",
+          "sha256": "9fdf9a0860dda256dcf736383a945aae5cd05e6e85bdfea5ae25c44b34f6bbf7",
+          "at": "2026-11-30T09:59:13.4123849Z",
+          "runID": "kpcp-1796032195780847600",
+          "sourceSHA": "ede1e837d82c9debc2082fa17d0844da38d2cda183e31ac342df592a3ac01723",
+          "test": "TestLifecycle/FinalSafety/E05_PartialApply",
+          "plan": {
+            "name": "e-partial-infra-plan-1",
+            "namespace": "kpcp-1796032195780847600",
+            "uid": "9b1d4319-fe57-40b2-b798-b0ac2acceca0",
+            "generation": 1,
+            "approved": {
+              "operation": "Plan",
+              "planMode": "Reconcile",
+              "workspace": "e-partial",
+              "executionContextDigest": "sha256:7db052be30d7a21022e7c0d43373c26ea7f8a1ea4955cede011e209abb50bade",
+              "runnerImageDigest": "docker.io/library/kpcp-runner@sha256:2ccc0f9e6765e828dc04fd41c67e06111ca0c8de77f18b16e800c76ca03bfc5f",
+              "runnerServiceAccountName": "runner",
+              "runnerServiceAccountIdentityDigest": "sha256:c63248bce7c3e15540b98c04f9bafe5bdd8f991a226525912147356e2a3e7fd0"
+            },
+            "executor": {
+              "image": "docker.io/library/kpcp-runner@sha256:2ccc0f9e6765e828dc04fd41c67e06111ca0c8de77f18b16e800c76ca03bfc5f",
+              "terraformVersion": "1.14.0"
+            },
+            "source": {
+              "type": "GitCommit",
+              "revision": "4b4d4d50e70109fdc403fa79510920814369f4a9"
+            },
+            "result": {
+              "executionOutcome": "ChangesPresent",
+              "jobUID": "a39e9b2f-6255-4985-9a05-97296fd4e552",
+              "evidenceCaptured": true,
+              "mutationClassification": "NoMutation",
+              "planDigest": "sha256:ebfac2ec7e5812cfcb90761fe4d668ad22a51ed3c67517c05a178388826ff2c0",
+              "planReportDigest": "sha256:42d3ffc495c58dcea5ed68d93d6c30b2990b2544295a3ed3cf2361984a0839d1",
+              "terminalResultDigest": "sha256:f13cbde000294a4f94915d7c659ed6e1864a94b50b6605478e7c547d2229884b"
+            }
+          },
+          "apply": {
+            "name": "e-partial-infra-plan-1-apply-66b748aaf2",
+            "namespace": "kpcp-1796032195780847600",
+            "uid": "c22c7ef1-dc68-4a71-b818-48a1c64bd6eb",
+            "generation": 1,
+            "approved": {
+              "operation": "Apply",
+              "planMode": "Reconcile",
+              "workspace": "e-partial",
+              "planRunUID": "9b1d4319-fe57-40b2-b798-b0ac2acceca0",
+              "approvalUID": "9f97a804-ed1d-4c17-86b7-227a4387d24a",
+              "planDigest": "sha256:ebfac2ec7e5812cfcb90761fe4d668ad22a51ed3c67517c05a178388826ff2c0",
+              "planReportDigest": "sha256:42d3ffc495c58dcea5ed68d93d6c30b2990b2544295a3ed3cf2361984a0839d1",
+              "backendConfigArtifactDigest": "sha256:b9e4daa85b19ab4b0c050013fb716463579cc00bcfed26b3bb1f05d763bf10ef",
+              "executionContextDigest": "sha256:7db052be30d7a21022e7c0d43373c26ea7f8a1ea4955cede011e209abb50bade",
+              "runnerImageDigest": "docker.io/library/kpcp-runner@sha256:2ccc0f9e6765e828dc04fd41c67e06111ca0c8de77f18b16e800c76ca03bfc5f",
+              "runnerServiceAccountName": "runner",
+              "runnerServiceAccountIdentityDigest": "sha256:c63248bce7c3e15540b98c04f9bafe5bdd8f991a226525912147356e2a3e7fd0"
+            },
+            "executor": {
+              "image": "docker.io/library/kpcp-runner@sha256:2ccc0f9e6765e828dc04fd41c67e06111ca0c8de77f18b16e800c76ca03bfc5f",
+              "terraformVersion": "1.14.0"
+            },
+            "source": {
+              "type": "RetainedBundle",
+              "digest": "sha256:01e693d1df25cd92a281562479870649478be0337a2045ffcb639f2510466b37"
+            },
+            "result": {
+              "executionOutcome": "Indeterminate",
+              "jobUID": "d250ac66-807a-406b-b4df-879b441f4d3c",
+              "evidenceCaptured": true,
+              "mutationClassification": "FailedPostMutationPossible",
+              "mutationMayHaveOccurred": true,
+              "planDigest": "sha256:ebfac2ec7e5812cfcb90761fe4d668ad22a51ed3c67517c05a178388826ff2c0",
+              "terminalResultDigest": "sha256:a6c34c8d60b589fc5871450217ddb1b0957abfbd6aea8ff77b92b637fcd6d664"
+            }
+          },
+          "jobUID": "d250ac66-807a-406b-b4df-879b441f4d3c",
+          "cloudBefore": {
+            "kpcp-1796032195780847600-e-partial-cloud": false,
+            "kpcp-1796032195780847600-e-partial-cloud-second": false
+          },
+          "cloudAfter": {
+            "kpcp-1796032195780847600-e-partial-cloud": true,
+            "kpcp-1796032195780847600-e-partial-cloud-second": false
+          },
+          "applyCount": 1,
+          "terminal": {
+            "executionOutcome": "Failed",
+            "terraformExitCode": 1,
+            "mutationClassification": "FailedPostMutationPossible",
+            "mutationMayHaveOccurred": true,
+            "jobUID": "d250ac66-807a-406b-b4df-879b441f4d3c",
+            "terraformRunUID": "c22c7ef1-dc68-4a71-b818-48a1c64bd6eb",
+            "planDigest": "sha256:ebfac2ec7e5812cfcb90761fe4d668ad22a51ed3c67517c05a178388826ff2c0",
+            "operation": "Apply"
+          }
+        },
+        {
+          "file": "kpcp-1796032195780847600-e05-partial-apply-retained.json",
+          "sha256": "cff6be36d607f90ff268f70722cfaadeaedcf332f08dc1a16c90af8d1b920596",
+          "at": "2026-11-30T09:59:13.4112388Z",
+          "runID": "kpcp-1796032195780847600",
+          "sourceSHA": "ede1e837d82c9debc2082fa17d0844da38d2cda183e31ac342df592a3ac01723",
+          "test": "TestLifecycle/FinalSafety/E05_PartialApply",
+          "stack": {
+            "name": "e-partial-infra",
+            "namespace": "kpcp-1796032195780847600",
+            "uid": "d8e113ce-e474-4dbe-8a8a-91538922be5c",
+            "generation": 1,
+            "finalizers": [
+              "platform.example.io/infrastack-finalizer"
+            ]
+          },
+          "environment": {
+            "name": "e-partial",
+            "namespace": "kpcp-1796032195780847600",
+            "uid": "1c08c777-257c-4afb-ab25-97a1fe398a6e",
+            "generation": 2,
+            "deletionTimestamp": "2026-11-30T09:59:13Z",
+            "finalizers": [
+              "platform.example.io/platformenvironment-finalizer"
+            ]
+          }
+        },
+        {
+          "file": "kpcp-1796032195780847600-f-partial-infra-recovery-cleanup.json",
+          "sha256": "d9fcb06c8b8cea075cb3aec9681df5878e80a9c5c7aa9ce1da8acd0afaa8cdd6",
+          "at": "2026-11-30T10:02:44.1652568Z",
+          "runID": "kpcp-1796032195780847600",
+          "sourceSHA": "ede1e837d82c9debc2082fa17d0844da38d2cda183e31ac342df592a3ac01723",
+          "test": "TestLifecycle/FinalSafety/F04_RecoveryAndCleanup/f-partial",
+          "stackUID": "60e2f022-af86-4e3f-b654-33d99304325e",
+          "environmentUID": "5057b9fd-0cab-41dd-bd85-70d39ff362bb",
+          "cloud": {
+            "kpcp-1796032195780847600-f-partial-cloud": false,
+            "kpcp-1796032195780847600-f-partial-cloud-second": false
+          },
+          "applyCount": 5,
+          "preMutationRejections": 2
+        },
+        {
+          "file": "kpcp-1796032195780847600-f-partial-infra-recovery-plan.json",
+          "sha256": "48355f4fa8d19c6d6d0fc45754813d0111c4f47898ea9bf7c866320a86834194",
+          "at": "2026-11-30T10:01:55.1894352Z",
+          "runID": "kpcp-1796032195780847600",
+          "sourceSHA": "ede1e837d82c9debc2082fa17d0844da38d2cda183e31ac342df592a3ac01723",
+          "test": "TestLifecycle/FinalSafety/F04_RecoveryAndCleanup/f-partial",
+          "original": {
+            "name": "f-partial-infra-destroy-plan-3-apply-d9d4569a23",
+            "namespace": "kpcp-1796032195780847600",
+            "uid": "beb57800-c9a1-4d9c-9025-f475f7f5fd66",
+            "generation": 1,
+            "approved": {
+              "operation": "Apply",
+              "planMode": "Destroy",
+              "workspace": "f-partial",
+              "planRunUID": "4a4f72f5-1d41-477f-8825-ff5d1277e609",
+              "approvalUID": "20f5a769-434f-4e48-9956-ac4f86ec2c52",
+              "planDigest": "sha256:c3fcffcebe59f8b021415a55fd57ff0bb26fb6b568b15252a7c02c79e79c7e8a",
+              "planReportDigest": "sha256:9aa0583f6d739e3dde3e3b5a35e8a86bd2b9054a58743d4bf85ec13ff3cfd553",
+              "backendConfigArtifactDigest": "sha256:b9e4daa85b19ab4b0c050013fb716463579cc00bcfed26b3bb1f05d763bf10ef",
+              "executionContextDigest": "sha256:2bd916ba5c7cbdaac726395a2b100e66ed3c0e4ffbe5dec49aa7ca8f28ad0d91",
+              "runnerImageDigest": "docker.io/library/kpcp-runner@sha256:2ccc0f9e6765e828dc04fd41c67e06111ca0c8de77f18b16e800c76ca03bfc5f",
+              "runnerServiceAccountName": "runner",
+              "runnerServiceAccountIdentityDigest": "sha256:c63248bce7c3e15540b98c04f9bafe5bdd8f991a226525912147356e2a3e7fd0"
+            },
+            "executor": {
+              "image": "docker.io/library/kpcp-runner@sha256:2ccc0f9e6765e828dc04fd41c67e06111ca0c8de77f18b16e800c76ca03bfc5f",
+              "terraformVersion": "1.14.0"
+            },
+            "source": {
+              "type": "RetainedBundle",
+              "digest": "sha256:01e693d1df25cd92a281562479870649478be0337a2045ffcb639f2510466b37"
+            },
+            "result": {
+              "executionOutcome": "Indeterminate",
+              "jobUID": "96b4c7c4-4887-4f34-843b-54d1bd4ab99b",
+              "evidenceCaptured": true,
+              "mutationClassification": "FailedPostMutationPossible",
+              "mutationMayHaveOccurred": true,
+              "planDigest": "sha256:c3fcffcebe59f8b021415a55fd57ff0bb26fb6b568b15252a7c02c79e79c7e8a",
+              "terminalResultDigest": "sha256:a4084e21e9deacd4c86b1f41bd0364ab7d6d487673095ac3d8ec681605932e85"
+            }
+          },
+          "plan": {
+            "name": "f-partial-infra-recovery-3-578ebc139f43af04",
+            "namespace": "kpcp-1796032195780847600",
+            "uid": "89a2fedd-2185-4980-9fba-debbf98381d4",
+            "generation": 1,
+            "approved": {
+              "operation": "Plan",
+              "planMode": "Destroy",
+              "workspace": "f-partial",
+              "backendConfigArtifactDigest": "sha256:b9e4daa85b19ab4b0c050013fb716463579cc00bcfed26b3bb1f05d763bf10ef",
+              "executionContextDigest": "sha256:fd02dec30515f7ded1e40960b5a2cb3ac9a42b8de56f5f829f2e66b0e7f82012",
+              "recovery": {
+                "runUID": "beb57800-c9a1-4d9c-9025-f475f7f5fd66",
+                "jobUID": "96b4c7c4-4887-4f34-843b-54d1bd4ab99b",
+                "planUID": "4a4f72f5-1d41-477f-8825-ff5d1277e609",
+                "reportDigest": "sha256:9aa0583f6d739e3dde3e3b5a35e8a86bd2b9054a58743d4bf85ec13ff3cfd553",
+                "request": "beb57800-c9a1-4d9c-9025-f475f7f5fd66/after-state"
+              },
+              "runnerImageDigest": "docker.io/library/kpcp-runner@sha256:2ccc0f9e6765e828dc04fd41c67e06111ca0c8de77f18b16e800c76ca03bfc5f",
+              "runnerServiceAccountName": "runner",
+              "runnerServiceAccountIdentityDigest": "sha256:c63248bce7c3e15540b98c04f9bafe5bdd8f991a226525912147356e2a3e7fd0"
+            },
+            "executor": {
+              "image": "docker.io/library/kpcp-runner@sha256:2ccc0f9e6765e828dc04fd41c67e06111ca0c8de77f18b16e800c76ca03bfc5f",
+              "terraformVersion": "1.14.0"
+            },
+            "source": {
+              "type": "RetainedBundle",
+              "digest": "sha256:01e693d1df25cd92a281562479870649478be0337a2045ffcb639f2510466b37"
+            },
+            "result": {
+              "executionOutcome": "ChangesPresent",
+              "jobUID": "e507c942-f238-44c3-9f13-3a8daec66289",
+              "evidenceCaptured": true,
+              "mutationClassification": "NoMutation",
+              "planDigest": "sha256:1e7361a6fd0ae8e58208ab463e391120872433ab53fe28154ac98fc3b878b802",
+              "planReportDigest": "sha256:d5eaf2deef72c6fb4e1df7f8367459412b52d557c4e3afe624f8b950f3cc195b",
+              "terminalResultDigest": "sha256:ef8e6f7f42c9a125dba1a8305553fc2a1daa18222ca83f532982d7257e891614"
+            }
+          },
+          "priorObservation": {
+            "runUID": "beb57800-c9a1-4d9c-9025-f475f7f5fd66",
+            "jobUID": "96b4c7c4-4887-4f34-843b-54d1bd4ab99b",
+            "workspace": "f-partial",
+            "backendDigest": "sha256:b9e4daa85b19ab4b0c050013fb716463579cc00bcfed26b3bb1f05d763bf10ef",
+            "state": {
+              "lineage": "d56163d5-ed61-e1d3-c563-a1d2b051d136",
+              "serial": 4,
+              "digest": "sha256:bad8683f575d9c6f8ea96a743c7e7b44fe59ea7af97bd3ca71ce81282be30481"
+            },
+            "buckets": [
+              {
+                "name": "kpcp-1796032195780847600-f-partial-cloud",
+                "tracked": true,
+                "exists": true
+              },
+              {
+                "name": "kpcp-1796032195780847600-f-partial-cloud-second",
+                "tracked": false,
+                "exists": false
+              }
+            ]
+          }
+        },
+        {
+          "file": "kpcp-1796032195780847600-f-partial-infra-recovery-terminal.json",
+          "sha256": "d4954b7a7706c4fb487db1a74b94bf1f51e343ac5168bd8dc2f572e73cb1c719",
+          "at": "2026-11-30T10:02:40.3894709Z",
+          "runID": "kpcp-1796032195780847600",
+          "sourceSHA": "ede1e837d82c9debc2082fa17d0844da38d2cda183e31ac342df592a3ac01723",
+          "test": "TestLifecycle/FinalSafety/F04_RecoveryAndCleanup/f-partial",
+          "apply": {
+            "name": "f-partial-infra-recovery-3-578ebc139f43af04-apply-d2e307c24a",
+            "namespace": "kpcp-1796032195780847600",
+            "uid": "9feb1676-8cf2-4537-a8a4-77ebfc5f3b41",
+            "generation": 1,
+            "approved": {
+              "operation": "Apply",
+              "planMode": "Destroy",
+              "workspace": "f-partial",
+              "planRunUID": "89a2fedd-2185-4980-9fba-debbf98381d4",
+              "approvalUID": "16288c40-b02a-4cf7-a2b3-283beec6b81f",
+              "planDigest": "sha256:1e7361a6fd0ae8e58208ab463e391120872433ab53fe28154ac98fc3b878b802",
+              "planReportDigest": "sha256:d5eaf2deef72c6fb4e1df7f8367459412b52d557c4e3afe624f8b950f3cc195b",
+              "backendConfigArtifactDigest": "sha256:b9e4daa85b19ab4b0c050013fb716463579cc00bcfed26b3bb1f05d763bf10ef",
+              "executionContextDigest": "sha256:fd02dec30515f7ded1e40960b5a2cb3ac9a42b8de56f5f829f2e66b0e7f82012",
+              "recovery": {
+                "runUID": "beb57800-c9a1-4d9c-9025-f475f7f5fd66",
+                "jobUID": "96b4c7c4-4887-4f34-843b-54d1bd4ab99b",
+                "planUID": "4a4f72f5-1d41-477f-8825-ff5d1277e609",
+                "reportDigest": "sha256:9aa0583f6d739e3dde3e3b5a35e8a86bd2b9054a58743d4bf85ec13ff3cfd553",
+                "request": "beb57800-c9a1-4d9c-9025-f475f7f5fd66/after-state"
+              },
+              "runnerImageDigest": "docker.io/library/kpcp-runner@sha256:2ccc0f9e6765e828dc04fd41c67e06111ca0c8de77f18b16e800c76ca03bfc5f",
+              "runnerServiceAccountName": "runner",
+              "runnerServiceAccountIdentityDigest": "sha256:c63248bce7c3e15540b98c04f9bafe5bdd8f991a226525912147356e2a3e7fd0"
+            },
+            "executor": {
+              "image": "docker.io/library/kpcp-runner@sha256:2ccc0f9e6765e828dc04fd41c67e06111ca0c8de77f18b16e800c76ca03bfc5f",
+              "terraformVersion": "1.14.0"
+            },
+            "source": {
+              "type": "RetainedBundle",
+              "digest": "sha256:01e693d1df25cd92a281562479870649478be0337a2045ffcb639f2510466b37"
+            },
+            "result": {
+              "executionOutcome": "Running",
+              "jobUID": "e4a93351-5296-4f7f-b9ae-0d622dba7c35"
+            }
+          },
+          "approval": {
+            "name": "f-partial-infra-recovery-approval",
+            "namespace": "kpcp-1796032195780847600",
+            "uid": "a3641cc6-3748-4a55-a49b-fbaf7c8aa821",
+            "generation": 1
+          },
+          "duplicate": {
+            "name": "f-partial-infra-duplicate-approval",
+            "namespace": "kpcp-1796032195780847600",
+            "uid": "16288c40-b02a-4cf7-a2b3-283beec6b81f",
+            "generation": 1
+          },
+          "observation": {
+            "state": {
+              "lineage": "d56163d5-ed61-e1d3-c563-a1d2b051d136",
+              "serial": 5,
+              "digest": "sha256:38cb22aebb8a01755fe8292069e0fca45c84a117d79d672df389689314e07af5"
+            },
+            "buckets": [
+              {
+                "name": "kpcp-1796032195780847600-f-partial-cloud",
+                "tracked": false,
+                "exists": false
+              },
+              {
+                "name": "kpcp-1796032195780847600-f-partial-cloud-second",
+                "tracked": false,
+                "exists": false
+              }
+            ],
+            "backendDigest": "sha256:b9e4daa85b19ab4b0c050013fb716463579cc00bcfed26b3bb1f05d763bf10ef",
+            "workspace": "f-partial",
+            "runUID": "beb57800-c9a1-4d9c-9025-f475f7f5fd66",
+            "jobUID": "96b4c7c4-4887-4f34-843b-54d1bd4ab99b"
+          }
+        },
+        {
+          "file": "kpcp-1796032195780847600-f-raced-before-deletion.json",
+          "sha256": "780c5c568d36641832e9e8c14d813f7e9b50dab05bc1959963a1e45489263b88",
+          "at": "2026-11-30T10:12:59.9901027Z",
+          "runID": "kpcp-1796032195780847600",
+          "sourceSHA": "ede1e837d82c9debc2082fa17d0844da38d2cda183e31ac342df592a3ac01723",
+          "test": "TestLifecycle/FinalSafety/F_ApplySucceededBeforeConvergence",
+          "apply": {
+            "name": "f-raced-infra-plan-1-apply-d05331a236",
+            "namespace": "kpcp-1796032195780847600",
+            "uid": "b0b4e37a-80ca-4b25-bd0f-164060750513",
+            "generation": 1,
+            "approved": {
+              "operation": "Apply",
+              "planMode": "Reconcile",
+              "workspace": "f-raced",
+              "planRunUID": "028e04d0-9242-4024-8908-b6fe7bc0cd9c",
+              "approvalUID": "dedf9501-efdf-467a-a4bc-4bb752bc2914",
+              "planDigest": "sha256:db40629b2fc05023009f6f780f81ad6bdaba9c7fda130811abd2698c5bfb2370",
+              "planReportDigest": "sha256:a72aab94cb69f46a9817a157aa706f0b23b837bde72afc886a829eb763d92da6",
+              "backendConfigArtifactDigest": "sha256:b9e4daa85b19ab4b0c050013fb716463579cc00bcfed26b3bb1f05d763bf10ef",
+              "executionContextDigest": "sha256:f0046e61a3df1288ce26c71e8e5b6f65936d99ddf7352fbb3d5dff65176ee3c4",
+              "runnerImageDigest": "docker.io/library/kpcp-runner@sha256:2ccc0f9e6765e828dc04fd41c67e06111ca0c8de77f18b16e800c76ca03bfc5f",
+              "runnerServiceAccountName": "runner",
+              "runnerServiceAccountIdentityDigest": "sha256:c63248bce7c3e15540b98c04f9bafe5bdd8f991a226525912147356e2a3e7fd0"
+            },
+            "executor": {
+              "image": "docker.io/library/kpcp-runner@sha256:2ccc0f9e6765e828dc04fd41c67e06111ca0c8de77f18b16e800c76ca03bfc5f",
+              "terraformVersion": "1.14.0"
+            },
+            "source": {
+              "type": "RetainedBundle",
+              "digest": "sha256:6aa19a8a1b550843dec2ba208b81a1e907702da491466588bd2cf3e1b19abe30"
+            },
+            "result": {
+              "executionOutcome": "Succeeded",
+              "jobUID": "77ff1698-6668-4796-b525-36cdcfa344db",
+              "evidenceCaptured": true,
+              "mutationClassification": "SucceededPostMutation",
+              "planDigest": "sha256:db40629b2fc05023009f6f780f81ad6bdaba9c7fda130811abd2698c5bfb2370",
+              "terminalResultDigest": "sha256:f76acd99fe837877f31b7201787477ec360232110ae27d27ef0f1b133dae77d9"
+            }
+          },
+          "stack": {
+            "name": "f-raced-infra",
+            "namespace": "kpcp-1796032195780847600",
+            "uid": "95bb7b7c-4c5f-4844-96c8-2d7609d9bf8d",
+            "generation": 1,
+            "finalizers": [
+              "platform.example.io/infrastack-finalizer"
+            ]
+          },
+          "jobUID": "77ff1698-6668-4796-b525-36cdcfa344db",
+          "policyUID": "b569c182-10e1-4c89-939e-f03f2d92776e",
+          "bindingUID": "23f9fabd-6f1a-4c59-8a25-1d93d73f8cfb"
+        },
+        {
+          "file": "kpcp-1796032195780847600-f-raced-reconstructed-destroy.json",
+          "sha256": "4380fc45c16649f50a86110750472de0cfc176e0d0f980f1e632a1dd0b4db1e6",
+          "at": "2026-11-30T10:13:45.4198981Z",
+          "runID": "kpcp-1796032195780847600",
+          "sourceSHA": "ede1e837d82c9debc2082fa17d0844da38d2cda183e31ac342df592a3ac01723",
+          "test": "TestLifecycle/FinalSafety/F_ApplySucceededBeforeConvergence",
+          "destroyPlan": {
+            "name": "f-raced-infra-destroy-plan-3",
+            "namespace": "kpcp-1796032195780847600",
+            "uid": "719bfa6a-8ff4-40b6-90ba-be0df28e379e",
+            "generation": 1,
+            "approved": {
+              "operation": "Plan",
+              "planMode": "Destroy",
+              "workspace": "f-raced",
+              "backendConfigArtifactDigest": "sha256:b9e4daa85b19ab4b0c050013fb716463579cc00bcfed26b3bb1f05d763bf10ef",
+              "executionContextDigest": "sha256:f0046e61a3df1288ce26c71e8e5b6f65936d99ddf7352fbb3d5dff65176ee3c4",
+              "runnerImageDigest": "docker.io/library/kpcp-runner@sha256:2ccc0f9e6765e828dc04fd41c67e06111ca0c8de77f18b16e800c76ca03bfc5f",
+              "runnerServiceAccountName": "runner",
+              "runnerServiceAccountIdentityDigest": "sha256:c63248bce7c3e15540b98c04f9bafe5bdd8f991a226525912147356e2a3e7fd0"
+            },
+            "executor": {
+              "image": "docker.io/library/kpcp-runner@sha256:2ccc0f9e6765e828dc04fd41c67e06111ca0c8de77f18b16e800c76ca03bfc5f",
+              "terraformVersion": "1.14.0"
+            },
+            "source": {
+              "type": "RetainedBundle",
+              "digest": "sha256:6aa19a8a1b550843dec2ba208b81a1e907702da491466588bd2cf3e1b19abe30"
+            },
+            "result": {
+              "executionOutcome": "ChangesPresent",
+              "jobUID": "a3f0a679-39e2-4a8c-a880-0fa4f042e26c",
+              "evidenceCaptured": true,
+              "mutationClassification": "NoMutation",
+              "planDigest": "sha256:31bcf8827f58dfa769a0527fbb36091375c44f9151c9ae4a98534e1b45b41d61",
+              "planReportDigest": "sha256:cbe2a2bed8bc0d6f860e6d159c857a35b626a7245f69bfd02d89dbbc9fcc536c",
+              "terminalResultDigest": "sha256:d80836e355752d7f87bf8307c2258c2263f7e9335887c4432ae1e824da938613"
+            }
+          },
+          "stack": {
+            "name": "f-raced-infra",
+            "namespace": "kpcp-1796032195780847600",
+            "uid": "95bb7b7c-4c5f-4844-96c8-2d7609d9bf8d",
+            "generation": 3,
+            "finalizers": [
+              "platform.example.io/infrastack-finalizer"
+            ]
+          }
+        },
+        {
+          "file": "kpcp-1796032195780847600-f01-partial-destroy-result.json",
+          "sha256": "f075858cb5d805c0f75f7b64bbc92327e68299c6b8a11a630fa1870188d481bf",
+          "at": "2026-11-30T09:53:01.0477323Z",
+          "runID": "kpcp-1796032195780847600",
+          "sourceSHA": "ede1e837d82c9debc2082fa17d0844da38d2cda183e31ac342df592a3ac01723",
+          "test": "TestLifecycle/FinalSafety/F01_PartialDestroyApply",
+          "plan": {
+            "name": "f-partial-infra-destroy-plan-3",
+            "namespace": "kpcp-1796032195780847600",
+            "uid": "4a4f72f5-1d41-477f-8825-ff5d1277e609",
+            "generation": 1,
+            "approved": {
+              "operation": "Plan",
+              "planMode": "Destroy",
+              "workspace": "f-partial",
+              "backendConfigArtifactDigest": "sha256:b9e4daa85b19ab4b0c050013fb716463579cc00bcfed26b3bb1f05d763bf10ef",
+              "executionContextDigest": "sha256:2bd916ba5c7cbdaac726395a2b100e66ed3c0e4ffbe5dec49aa7ca8f28ad0d91",
+              "runnerImageDigest": "docker.io/library/kpcp-runner@sha256:2ccc0f9e6765e828dc04fd41c67e06111ca0c8de77f18b16e800c76ca03bfc5f",
+              "runnerServiceAccountName": "runner",
+              "runnerServiceAccountIdentityDigest": "sha256:c63248bce7c3e15540b98c04f9bafe5bdd8f991a226525912147356e2a3e7fd0"
+            },
+            "executor": {
+              "image": "docker.io/library/kpcp-runner@sha256:2ccc0f9e6765e828dc04fd41c67e06111ca0c8de77f18b16e800c76ca03bfc5f",
+              "terraformVersion": "1.14.0"
+            },
+            "source": {
+              "type": "RetainedBundle",
+              "digest": "sha256:01e693d1df25cd92a281562479870649478be0337a2045ffcb639f2510466b37"
+            },
+            "result": {
+              "executionOutcome": "ChangesPresent",
+              "jobUID": "6f79b5f3-a0cd-47a8-b698-8142cbef0a6a",
+              "evidenceCaptured": true,
+              "mutationClassification": "NoMutation",
+              "planDigest": "sha256:c3fcffcebe59f8b021415a55fd57ff0bb26fb6b568b15252a7c02c79e79c7e8a",
+              "planReportDigest": "sha256:9aa0583f6d739e3dde3e3b5a35e8a86bd2b9054a58743d4bf85ec13ff3cfd553",
+              "terminalResultDigest": "sha256:5b21592f1777ec852d2fb1a05b0e8b59161afcfb9b440893c1150e26cfc26b80"
+            }
+          },
+          "apply": {
+            "name": "f-partial-infra-destroy-plan-3-apply-d9d4569a23",
+            "namespace": "kpcp-1796032195780847600",
+            "uid": "beb57800-c9a1-4d9c-9025-f475f7f5fd66",
+            "generation": 1,
+            "approved": {
+              "operation": "Apply",
+              "planMode": "Destroy",
+              "workspace": "f-partial",
+              "planRunUID": "4a4f72f5-1d41-477f-8825-ff5d1277e609",
+              "approvalUID": "20f5a769-434f-4e48-9956-ac4f86ec2c52",
+              "planDigest": "sha256:c3fcffcebe59f8b021415a55fd57ff0bb26fb6b568b15252a7c02c79e79c7e8a",
+              "planReportDigest": "sha256:9aa0583f6d739e3dde3e3b5a35e8a86bd2b9054a58743d4bf85ec13ff3cfd553",
+              "backendConfigArtifactDigest": "sha256:b9e4daa85b19ab4b0c050013fb716463579cc00bcfed26b3bb1f05d763bf10ef",
+              "executionContextDigest": "sha256:2bd916ba5c7cbdaac726395a2b100e66ed3c0e4ffbe5dec49aa7ca8f28ad0d91",
+              "runnerImageDigest": "docker.io/library/kpcp-runner@sha256:2ccc0f9e6765e828dc04fd41c67e06111ca0c8de77f18b16e800c76ca03bfc5f",
+              "runnerServiceAccountName": "runner",
+              "runnerServiceAccountIdentityDigest": "sha256:c63248bce7c3e15540b98c04f9bafe5bdd8f991a226525912147356e2a3e7fd0"
+            },
+            "executor": {
+              "image": "docker.io/library/kpcp-runner@sha256:2ccc0f9e6765e828dc04fd41c67e06111ca0c8de77f18b16e800c76ca03bfc5f",
+              "terraformVersion": "1.14.0"
+            },
+            "source": {
+              "type": "RetainedBundle",
+              "digest": "sha256:01e693d1df25cd92a281562479870649478be0337a2045ffcb639f2510466b37"
+            },
+            "result": {
+              "executionOutcome": "Indeterminate",
+              "jobUID": "96b4c7c4-4887-4f34-843b-54d1bd4ab99b",
+              "evidenceCaptured": true,
+              "mutationClassification": "FailedPostMutationPossible",
+              "mutationMayHaveOccurred": true,
+              "planDigest": "sha256:c3fcffcebe59f8b021415a55fd57ff0bb26fb6b568b15252a7c02c79e79c7e8a",
+              "terminalResultDigest": "sha256:a4084e21e9deacd4c86b1f41bd0364ab7d6d487673095ac3d8ec681605932e85"
+            }
+          },
+          "jobUID": "96b4c7c4-4887-4f34-843b-54d1bd4ab99b",
+          "cloudBefore": {
+            "kpcp-1796032195780847600-f-partial-cloud": true,
+            "kpcp-1796032195780847600-f-partial-cloud-second": true
+          },
+          "cloudAfter": {
+            "kpcp-1796032195780847600-f-partial-cloud": true,
+            "kpcp-1796032195780847600-f-partial-cloud-second": false
+          },
+          "destroyApplyCount": 1,
+          "terminal": {
+            "executionOutcome": "Failed",
+            "terraformExitCode": 1,
+            "mutationClassification": "FailedPostMutationPossible",
+            "mutationMayHaveOccurred": true,
+            "jobUID": "96b4c7c4-4887-4f34-843b-54d1bd4ab99b",
+            "terraformRunUID": "beb57800-c9a1-4d9c-9025-f475f7f5fd66",
+            "planDigest": "sha256:c3fcffcebe59f8b021415a55fd57ff0bb26fb6b568b15252a7c02c79e79c7e8a",
+            "operation": "Apply"
+          }
+        },
+        {
+          "file": "kpcp-1796032195780847600-f01-partial-destroy-retained.json",
+          "sha256": "c6a2ef2ff750907dd66b0e77ce2a5b6908982c5957e077781e4b98b688ef8f9c",
+          "at": "2026-11-30T09:52:59.0349501Z",
+          "runID": "kpcp-1796032195780847600",
+          "sourceSHA": "ede1e837d82c9debc2082fa17d0844da38d2cda183e31ac342df592a3ac01723",
+          "test": "TestLifecycle/FinalSafety/F01_PartialDestroyApply",
+          "stack": {
+            "name": "f-partial-infra",
+            "namespace": "kpcp-1796032195780847600",
+            "uid": "60e2f022-af86-4e3f-b654-33d99304325e",
+            "generation": 3,
+            "finalizers": [
+              "platform.example.io/infrastack-finalizer"
+            ]
+          },
+          "environment": {
+            "name": "f-partial",
+            "namespace": "kpcp-1796032195780847600",
+            "uid": "5057b9fd-0cab-41dd-bd85-70d39ff362bb",
+            "generation": 2,
+            "deletionTimestamp": "2026-11-30T09:51:36Z",
+            "finalizers": [
+              "platform.example.io/platformenvironment-finalizer"
+            ]
+          }
+        },
+        {
+          "file": "kpcp-1796032195780847600-f02-f03-missing-destroy-result.json",
+          "sha256": "2108180932926548497f347af978a992354b601c6774c51c07372d9c9b541cb5",
+          "at": "2026-11-30T09:56:05.1878916Z",
+          "runID": "kpcp-1796032195780847600",
+          "sourceSHA": "ede1e837d82c9debc2082fa17d0844da38d2cda183e31ac342df592a3ac01723",
+          "test": "TestLifecycle/FinalSafety/F02_F03_MissingDestroyTerminal",
+          "plan": {
+            "name": "f-terminal-infra-destroy-plan-3",
+            "namespace": "kpcp-1796032195780847600",
+            "uid": "9d712c11-af3e-452d-92ee-5419a504a571",
+            "generation": 1,
+            "approved": {
+              "operation": "Plan",
+              "planMode": "Destroy",
+              "workspace": "f-terminal",
+              "backendConfigArtifactDigest": "sha256:b9e4daa85b19ab4b0c050013fb716463579cc00bcfed26b3bb1f05d763bf10ef",
+              "executionContextDigest": "sha256:ba054125e348812ca91f2bd769cfc8c0b3e5cc8d99a752d07466f6947bb9d365",
+              "runnerImageDigest": "docker.io/library/kpcp-runner@sha256:2ccc0f9e6765e828dc04fd41c67e06111ca0c8de77f18b16e800c76ca03bfc5f",
+              "runnerServiceAccountName": "runner",
+              "runnerServiceAccountIdentityDigest": "sha256:c63248bce7c3e15540b98c04f9bafe5bdd8f991a226525912147356e2a3e7fd0"
+            },
+            "executor": {
+              "image": "docker.io/library/kpcp-runner@sha256:2ccc0f9e6765e828dc04fd41c67e06111ca0c8de77f18b16e800c76ca03bfc5f",
+              "terraformVersion": "1.14.0"
+            },
+            "source": {
+              "type": "RetainedBundle",
+              "digest": "sha256:6aa19a8a1b550843dec2ba208b81a1e907702da491466588bd2cf3e1b19abe30"
+            },
+            "result": {
+              "executionOutcome": "ChangesPresent",
+              "jobUID": "65f8f682-715b-4cd3-96d5-90c1785c7797",
+              "evidenceCaptured": true,
+              "mutationClassification": "NoMutation",
+              "planDigest": "sha256:56e2d83f231b9477e222e047bdcae0cb285a7a455748e577c9ca5d3738e9c9c0",
+              "planReportDigest": "sha256:eb5ba45f875d029473ef82c40bb1c6ca60030ca335940637fff26ca19354188a",
+              "terminalResultDigest": "sha256:5831729ddfe988d6af6eb4f881f0e30363649540123c2c5f5458b942cd37d224"
+            }
+          },
+          "apply": {
+            "name": "f-terminal-infra-destroy-plan-3-apply-3572bac112",
+            "namespace": "kpcp-1796032195780847600",
+            "uid": "b61fed4a-45ed-46a1-b730-1ef6e6750fc9",
+            "generation": 1,
+            "approved": {
+              "operation": "Apply",
+              "planMode": "Destroy",
+              "workspace": "f-terminal",
+              "planRunUID": "9d712c11-af3e-452d-92ee-5419a504a571",
+              "approvalUID": "94c3ee0a-f208-4888-823b-24d20ad6cdb2",
+              "planDigest": "sha256:56e2d83f231b9477e222e047bdcae0cb285a7a455748e577c9ca5d3738e9c9c0",
+              "planReportDigest": "sha256:eb5ba45f875d029473ef82c40bb1c6ca60030ca335940637fff26ca19354188a",
+              "backendConfigArtifactDigest": "sha256:b9e4daa85b19ab4b0c050013fb716463579cc00bcfed26b3bb1f05d763bf10ef",
+              "executionContextDigest": "sha256:ba054125e348812ca91f2bd769cfc8c0b3e5cc8d99a752d07466f6947bb9d365",
+              "runnerImageDigest": "docker.io/library/kpcp-runner@sha256:2ccc0f9e6765e828dc04fd41c67e06111ca0c8de77f18b16e800c76ca03bfc5f",
+              "runnerServiceAccountName": "runner",
+              "runnerServiceAccountIdentityDigest": "sha256:c63248bce7c3e15540b98c04f9bafe5bdd8f991a226525912147356e2a3e7fd0"
+            },
+            "executor": {
+              "image": "docker.io/library/kpcp-runner@sha256:2ccc0f9e6765e828dc04fd41c67e06111ca0c8de77f18b16e800c76ca03bfc5f",
+              "terraformVersion": "1.14.0"
+            },
+            "source": {
+              "type": "RetainedBundle",
+              "digest": "sha256:6aa19a8a1b550843dec2ba208b81a1e907702da491466588bd2cf3e1b19abe30"
+            },
+            "result": {
+              "executionOutcome": "Indeterminate",
+              "jobUID": "214a8900-943c-4215-ba5e-f87568472bdd"
+            }
+          },
+          "jobUID": "214a8900-943c-4215-ba5e-f87568472bdd",
+          "cloudBefore": {
+            "kpcp-1796032195780847600-f-terminal-cloud": true
+          },
+          "cloudAfter": {
+            "kpcp-1796032195780847600-f-terminal-cloud": false
+          },
+          "destroyApplyCount": 1
+        },
+        {
+          "file": "kpcp-1796032195780847600-f02-missing-terminal-retained.json",
+          "sha256": "804c9429e43e859e0f39b48636d31dd329cd734f88db9de8b7c4201b867071ba",
+          "at": "2026-11-30T09:55:47.1212928Z",
+          "runID": "kpcp-1796032195780847600",
+          "sourceSHA": "ede1e837d82c9debc2082fa17d0844da38d2cda183e31ac342df592a3ac01723",
+          "test": "TestLifecycle/FinalSafety/F02_F03_MissingDestroyTerminal",
+          "stack": {
+            "name": "f-terminal-infra",
+            "namespace": "kpcp-1796032195780847600",
+            "uid": "ec350a26-a8b9-4f29-9745-a15c27279fdc",
+            "generation": 3,
+            "finalizers": [
+              "platform.example.io/infrastack-finalizer"
+            ]
+          },
+          "environment": {
+            "name": "f-terminal",
+            "namespace": "kpcp-1796032195780847600",
+            "uid": "9bf6cd98-57f9-4fae-9ae4-da2fd8c63f3c",
+            "generation": 2,
+            "deletionTimestamp": "2026-11-30T09:54:20Z",
+            "finalizers": [
+              "platform.example.io/platformenvironment-finalizer"
+            ]
+          }
+        },
+        {
+          "file": "kpcp-1796032195780847600-f03-after-restart-retained.json",
+          "sha256": "5758defebe994801d7d7aa4040d71fd8d64907f5fd8e4f5eab4b30afff720e0a",
+          "at": "2026-11-30T09:56:05.1862976Z",
+          "runID": "kpcp-1796032195780847600",
+          "sourceSHA": "ede1e837d82c9debc2082fa17d0844da38d2cda183e31ac342df592a3ac01723",
+          "test": "TestLifecycle/FinalSafety/F02_F03_MissingDestroyTerminal",
+          "stack": {
+            "name": "f-terminal-infra",
+            "namespace": "kpcp-1796032195780847600",
+            "uid": "ec350a26-a8b9-4f29-9745-a15c27279fdc",
+            "generation": 3,
+            "finalizers": [
+              "platform.example.io/infrastack-finalizer"
+            ]
+          },
+          "environment": {
+            "name": "f-terminal",
+            "namespace": "kpcp-1796032195780847600",
+            "uid": "9bf6cd98-57f9-4fae-9ae4-da2fd8c63f3c",
+            "generation": 2,
+            "deletionTimestamp": "2026-11-30T09:54:20Z",
+            "finalizers": [
+              "platform.example.io/platformenvironment-finalizer"
+            ]
+          }
+        },
+        {
+          "file": "kpcp-1796032195780847600-recovery-artifact-rejected.json",
+          "sha256": "9d6a52f54bb2454aaa4a51c19a971f064e351e8f2567c4210686b5500592f552",
+          "at": "2026-11-30T10:00:05.6689652Z",
+          "runID": "kpcp-1796032195780847600",
+          "sourceSHA": "ede1e837d82c9debc2082fa17d0844da38d2cda183e31ac342df592a3ac01723",
+          "test": "TestLifecycle/FinalSafety/F04_RecoveryAndCleanup/f-partial",
+          "run": {
+            "name": "f-partial-infra-recovery-3-399cde4beb462645-apply-ceeeff23b5",
+            "namespace": "kpcp-1796032195780847600",
+            "uid": "591acb1a-0b20-47b5-bcc0-0b848896b143",
+            "generation": 1,
+            "approved": {
+              "operation": "Apply",
+              "planMode": "Destroy",
+              "workspace": "f-partial",
+              "planRunUID": "747492b8-1ed2-496f-81f8-30d0c090e15e",
+              "approvalUID": "d246f0dd-1a27-4b6d-8026-a47d3f8dca04",
+              "planDigest": "sha256:5ff6eafa6a9abc67bfdd8ecfb64f85237b767cc3557aeca4aedc1468663c245d",
+              "planReportDigest": "sha256:30df9adb069779445e98aea24de77a3b71d9dda9d1890d866ebc9b1f950e3558",
+              "backendConfigArtifactDigest": "sha256:b9e4daa85b19ab4b0c050013fb716463579cc00bcfed26b3bb1f05d763bf10ef",
+              "executionContextDigest": "sha256:5e67c0dad1d45a3080628a2f820fee92d3d8e9df644bb786fbc68ce65090ace9",
+              "recovery": {
+                "runUID": "beb57800-c9a1-4d9c-9025-f475f7f5fd66",
+                "jobUID": "96b4c7c4-4887-4f34-843b-54d1bd4ab99b",
+                "planUID": "4a4f72f5-1d41-477f-8825-ff5d1277e609",
+                "reportDigest": "sha256:9aa0583f6d739e3dde3e3b5a35e8a86bd2b9054a58743d4bf85ec13ff3cfd553",
+                "request": "beb57800-c9a1-4d9c-9025-f475f7f5fd66/qa"
+              },
+              "runnerImageDigest": "docker.io/library/kpcp-runner@sha256:2ccc0f9e6765e828dc04fd41c67e06111ca0c8de77f18b16e800c76ca03bfc5f",
+              "runnerServiceAccountName": "runner",
+              "runnerServiceAccountIdentityDigest": "sha256:c63248bce7c3e15540b98c04f9bafe5bdd8f991a226525912147356e2a3e7fd0"
+            },
+            "executor": {
+              "image": "docker.io/library/kpcp-runner@sha256:2ccc0f9e6765e828dc04fd41c67e06111ca0c8de77f18b16e800c76ca03bfc5f",
+              "terraformVersion": "1.14.0"
+            },
+            "source": {
+              "type": "RetainedBundle",
+              "digest": "sha256:01e693d1df25cd92a281562479870649478be0337a2045ffcb639f2510466b37"
+            },
+            "result": {
+              "executionOutcome": "Rejected"
+            }
+          },
+          "approvalUID": "d246f0dd-1a27-4b6d-8026-a47d3f8dca04",
+          "planUID": "747492b8-1ed2-496f-81f8-30d0c090e15e",
+          "originalDigest": "sha256:30df9adb069779445e98aea24de77a3b71d9dda9d1890d866ebc9b1f950e3558",
+          "tamperedDigest": "sha256:2eac39528a0b1264ef4504bc98c60b654e463c516cdbfb825ef27dfa59a649f4"
+        },
+        {
+          "file": "kpcp-1796032195780847600-recovery-state-drift-rejected.json",
+          "sha256": "7ed3c316f1379f36ab01cdc3d89387759581e309724625fca74a568951f3e036",
+          "at": "2026-11-30T10:01:09.7268595Z",
+          "runID": "kpcp-1796032195780847600",
+          "sourceSHA": "ede1e837d82c9debc2082fa17d0844da38d2cda183e31ac342df592a3ac01723",
+          "test": "TestLifecycle/FinalSafety/F04_RecoveryAndCleanup/f-partial",
+          "approvalUID": "ba2f3885-52db-46b2-8dad-84c90680ae23",
+          "runUID": "6721c9d7-02ec-42bb-a459-de3da4c46648",
+          "jobUID": "e32ef715-f739-4822-881a-b4e9d7e7020e",
+          "planUID": "592b94df-fce7-4a18-9a7c-ee9931723241",
+          "cloudBefore": {
+            "kpcp-1796032195780847600-f-partial-cloud": true,
+            "kpcp-1796032195780847600-f-partial-cloud-second": false
+          },
+          "cloudAfter": {
+            "kpcp-1796032195780847600-f-partial-cloud": true,
+            "kpcp-1796032195780847600-f-partial-cloud-second": false
+          },
+          "originalSerial": 3,
+          "injectedSerial": 4,
+          "lineage": "d56163d5-ed61-e1d3-c563-a1d2b051d136"
+        },
+        {
+          "file": "kpcp-1796032195780847600-target-credential-isolation.json",
+          "sha256": "e9a3c6efc389337bf8dc5fbfa6bf357f363bdb1fc9c73738b6b02eeb0b02b943",
+          "at": "2026-11-30T09:49:55.8503542Z",
+          "runID": "kpcp-1796032195780847600",
+          "sourceSHA": "ede1e837d82c9debc2082fa17d0844da38d2cda183e31ac342df592a3ac01723",
+          "test": "TestLifecycle"
+        }
+      ],
+      "retainedResourceLedger": {
+        "observedUtc": "2026-11-30T10:16:36.0504790Z",
+        "namespace": "kpcp-1796032195780847600",
+        "clusters": [
+          {
+            "cluster": "kpcp-cont-72c44f5b-m",
+            "kubeUID": "a23bdc34-8fc7-4aa8-a8f9-47cc8767ec2c",
+            "node": "kpcp-cont-72c44f5b-m-control-plane",
+            "dockerID": "3b73d11d37b838b1f372a57f8e946b5fa723384523494ff948d522ce77915c7a"
+          },
+          {
+            "cluster": "kpcp-cont-72c44f5b-t",
+            "kubeUID": "5607a955-538e-4bd9-8af8-9aea21f23139",
+            "node": "kpcp-cont-72c44f5b-t-control-plane",
+            "dockerID": "811dbb6286429ea9a91fb53064d051ce92d9e1cfe6a7423e0eed674f769917f0"
+          }
+        ],
+        "bucketNames": [
+          "kpcp-1796032195780847600",
+          "kpcp-1796032195780847600-e-ambiguous-cloud",
+          "kpcp-1796032195780847600-e-partial-cloud",
+          "kpcp-1796032195780847600-state"
+        ],
+        "objects": [
+          {
+            "kind": "PlatformEnvironment",
+            "name": "e-ambiguous",
+            "uid": "5afe972e-4dff-4878-8da6-d5293bc78b81",
+            "deletionTime": "2026-11-30T09:57:49Z",
+            "finalizers": [
+              "platform.example.io/platformenvironment-finalizer"
+            ],
+            "workspace": null,
+            "fenced": null,
+            "runner": null
+          },
+          {
+            "kind": "PlatformEnvironment",
+            "name": "e-partial",
+            "uid": "1c08c777-257c-4afb-ab25-97a1fe398a6e",
+            "deletionTime": "2026-11-30T09:59:13Z",
+            "finalizers": [
+              "platform.example.io/platformenvironment-finalizer"
+            ],
+            "workspace": null,
+            "fenced": null,
+            "runner": null
+          },
+          {
+            "kind": "PlatformEnvironment",
+            "name": "f-terminal",
+            "uid": "9bf6cd98-57f9-4fae-9ae4-da2fd8c63f3c",
+            "deletionTime": "2026-11-30T09:54:20Z",
+            "finalizers": [
+              "platform.example.io/platformenvironment-finalizer"
+            ],
+            "workspace": null,
+            "fenced": null,
+            "runner": null
+          },
+          {
+            "kind": "InfraStack",
+            "name": "e-ambiguous-infra",
+            "uid": "1d4fa945-8f93-4e17-841f-032ef8479047",
+            "deletionTime": null,
+            "finalizers": [
+              "platform.example.io/infrastack-finalizer"
+            ],
+            "workspace": "e-ambiguous",
+            "fenced": true,
+            "runner": "runner"
+          },
+          {
+            "kind": "InfraStack",
+            "name": "e-partial-infra",
+            "uid": "d8e113ce-e474-4dbe-8a8a-91538922be5c",
+            "deletionTime": null,
+            "finalizers": [
+              "platform.example.io/infrastack-finalizer"
+            ],
+            "workspace": "e-partial",
+            "fenced": true,
+            "runner": "runner"
+          },
+          {
+            "kind": "InfraStack",
+            "name": "f-terminal-infra",
+            "uid": "ec350a26-a8b9-4f29-9745-a15c27279fdc",
+            "deletionTime": null,
+            "finalizers": [
+              "platform.example.io/infrastack-finalizer"
+            ],
+            "workspace": "f-terminal",
+            "fenced": true,
+            "runner": "runner"
+          }
+        ],
+        "objectCounts": {
+          "kpcp-1796032195780847600": 113,
+          "kpcp-1796032195780847600-state": 5,
+          "kpcp-1796032195780847600-e-ambiguous-cloud": 1,
+          "kpcp-1796032195780847600-e-partial-cloud": 1
+        }
+      },
+      "clusterIdentities": {
+        "kpcp-cont-72c44f5b-m": {
+          "uid": "a23bdc34-8fc7-4aa8-a8f9-47cc8767ec2c",
+          "privateIP": "kind-route-1.invalid",
+          "nodes": {
+            "kpcp-cont-72c44f5b-m-control-plane": "3b73d11d37b838b1f372a57f8e946b5fa723384523494ff948d522ce77915c7a"
+          }
+        },
+        "kpcp-cont-72c44f5b-t": {
+          "uid": "5607a955-538e-4bd9-8af8-9aea21f23139",
+          "privateIP": "kind-route-2.invalid",
+          "nodes": {
+            "kpcp-cont-72c44f5b-t-control-plane": "811dbb6286429ea9a91fb53064d051ce92d9e1cfe6a7423e0eed674f769917f0"
+          }
+        }
+      },
+      "testStorage": [
+        {
+          "name": "kpcp-1796032195780847600-bootstrap-552582812",
+          "remainingBootstrapBucketIDsInLocalState": [
+            "kpcp-1796032195780847600",
+            "kpcp-1796032195780847600-state"
+          ],
+          "stateAvailable": true
+        }
+      ]
+    },
+    {
+      "lane": "Recovery",
+      "name": "recovery-4",
+      "declared": {
+        "management": "kpcp-cont-2f20172d-m",
+        "target": "kpcp-cont-2f20172d-t",
+        "source": "0eab0368c66e2a9abbac8522007f659205697d96",
+        "partial": "4b4d4d50e70109fdc403fa79510920814369f4a9",
+        "alternate": "62bac872dfab8015da4b6240fda9107f76d58c3f"
+      },
+      "coreEvidence": null,
+      "guard": {
+        "lease": "20261201-025926-851fdae5",
+        "eventsSHA256": "07e01d27e0837b99c490d9e71f3c44f8c6cd070bbeef98f67a16a1b6d9425bf7",
+        "events": [
+          {
+            "event": "host-admission",
+            "localTime": "2026-12-01T02:59:35.6037984+13:00",
+            "detail": {
+              "go": true,
+              "blockers": [],
+              "diskGrowthGiB": 15.0,
+              "stageWindowsGiB": 2.0,
+              "stageWslGiB": 2.5,
+              "host": {
+                "CFreeGiB": 72.54,
+                "DFreeGiB": 66.63,
+                "HostMemoryGiB": 8.763671875,
+                "WslMemoryGiB": 11.200748443603516,
+                "DockerVersion": "29.9.3",
+                "HistoricalNodesRunning": [],
+                "Persistence": true,
+                "LicenseActivated": true
+              }
+            }
+          },
+          {
+            "event": "lease-acquired",
+            "localTime": "2026-12-01T02:59:35.9251651+13:00",
+            "detail": {}
+          },
+          {
+            "event": "stage-started",
+            "localTime": "2026-12-01T02:59:38.0486315+13:00",
+            "detail": {
+              "file": "Bootstrap.ps1",
+              "kind": "bootstrap"
+            }
+          },
+          {
+            "event": "stage-exited",
+            "localTime": "2026-12-01T03:02:14.9954294+13:00",
+            "detail": {
+              "outcome": "completed",
+              "phase": "boundary",
+              "acknowledged": true,
+              "exitCode": 0,
+              "kind": "bootstrap"
+            }
+          },
+          {
+            "event": "full-admission",
+            "localTime": "2026-12-01T03:02:37.7636236+13:00",
+            "detail": {
+              "go": false,
+              "blockers": [
+                "RAM admission needs Windows >= 6 and WSL >= 4.5 GiB including the declared growth."
+              ],
+              "host": {
+                "CFreeGiB": 72.53,
+                "DFreeGiB": 66.55,
+                "HostMemoryGiB": 5.763671875,
+                "WslMemoryGiB": 10.104866027832031,
+                "DockerVersion": "29.9.3",
+                "HistoricalNodesRunning": [],
+                "Persistence": true,
+                "LicenseActivated": true
+              },
+              "experiment": {
+                "uid": "091a5f1e-bffa-431c-a46c-60862d2e60fb",
+                "context": "kind-kpcp-cont-2f20172d-m",
+                "readyNodes": 2,
+                "podEndpoint": "http://host.docker.internal:14566",
+                "configSha256": "44619EC7F810C0EC89270172BF3C7515E58B5CD859B2D58FA0E01D573BBBDABC",
+                "kubeconfigSha256": "B68A12022959464B235A756021B3CE4F77C228E56DCB8CB043162932379548E3",
+                "primaryRoute": {
+                  "context": "kind-kpcp-cont-2f20172d-m",
+                  "clusterUid": "091a5f1e-bffa-431c-a46c-60862d2e60fb",
+                  "podUid": "6d35f441-d3fe-4e0d-b974-a45426c8bb92",
+                  "imageId": "docker.io/library/import-2026-11-30@sha256:a11e51738f7568bdd31108bcaea98308875c3be15bc4fa3d2bdbb8c410ca005c",
+                  "awsMockAccount": "000000000000"
+                },
+                "secondaryRoute": {
+                  "context": "kind-kpcp-cont-2f20172d-t",
+                  "clusterUid": "b6b1fc5b-ebc6-4656-af52-007231737b75",
+                  "podUid": "13997ef7-333f-42a2-a3da-f7c9ded80a4d",
+                  "imageId": "docker.io/library/import-2026-11-30@sha256:a11e51738f7568bdd31108bcaea98308875c3be15bc4fa3d2bdbb8c410ca005c",
+                  "awsMockAccount": "000000000000"
+                },
+                "controllerTLS": {
+                  "sha256": "08E660299D0B7A7D18ADADBBCAFA51B47B484BE13146411D1204500C2C6CD20E",
+                  "routes": [
+                    {
+                      "context": "kind-kpcp-cont-2f20172d-m",
+                      "clusterUid": "091a5f1e-bffa-431c-a46c-60862d2e60fb",
+                      "api": "https://kind-route-1.invalid:6443",
+                      "tlsFromManagementPod": true
+                    },
+                    {
+                      "context": "kind-kpcp-cont-2f20172d-t",
+                      "clusterUid": "b6b1fc5b-ebc6-4656-af52-007231737b75",
+                      "api": "https://kind-route-2.invalid:6443",
+                      "tlsFromManagementPod": true
+                    }
+                  ]
+                },
+                "relay": {
+                  "sha256": "985D7CCB8D6410E1352BE4601ADFE459DE7A9BADAE26BD87C72D3F0CBABD1274",
+                  "podScopeGuards": 2,
+                  "unscopedRequestStatus": 403
+                }
+              }
+            }
+          },
+          {
+            "event": "lease-retained",
+            "localTime": "2026-12-01T03:02:37.7710756+13:00",
+            "detail": {
+              "phase": "bootstrap",
+              "exception": "RuntimeException"
+            }
+          }
+        ],
+        "samples": {
+          "count": 9,
+          "minWindowsGiB": 5.677734375,
+          "minWslGiB": 10.082283020019531,
+          "minCFreeGiB": 72.53,
+          "minDFreeGiB": 66.36,
+          "maxDGrowthGiB": 0.0,
+          "maxVhdxGrowthGiB": 0.0,
+          "stopObservations": [],
+          "levels": {
+            "OK": 8,
+            "WARNING": 1,
+            "STOP": 0,
+            "EMERGENCY": 0
+          }
+        }
+      },
+      "otherGuardAttempts": [],
+      "images": {
+        "baselineRevision": "71ce17e9d4b29e4d1679ab3a965a29cac7f862f8",
+        "workingSourceSHA256": "ddd7c07e9c918aa7a22459909df609466be20f82f06cc5a782b8dff61940cc2f",
+        "cluster": "kpcp-cont-2f20172d-m",
+        "images": {
+          "controller": "docker.io/library/kpcp-controller@sha256:a0331500b241adbcdb8f1f5b805baae33e98ad60a18741b0642710e84c5aac60",
+          "runner": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340"
+        }
+      },
+      "testDriver": null,
+      "egress": {
+        "destination": "192.0.2.1:443",
+        "node": "kpcp-cont-2f20172d-m-control-plane",
+        "before": "0        0 REJECT     all  --  *      *       0.0.0.0/0            0.0.0.0/0            reject-with icmp-admin-prohibited",
+        "after": "1       60 REJECT     all  --  *      *       0.0.0.0/0            0.0.0.0/0            reject-with icmp-admin-prohibited"
+      },
+      "cleanup": null,
+      "logs": {},
+      "staticChecks": null,
+      "bootstrapResume": null,
+      "memoryReclaim": null,
+      "rawfileProvenance": null,
+      "rawfileDevices": null,
+      "halterCheckpoint": null,
+      "halterExporter": null,
+      "closedWorkspaces": null,
+      "halterBuilds": [],
+      "retainedIncident": null,
+      "retainedParking": null,
+      "retainedState": null,
+      "suspendedEchoJob": null,
+      "parkedUnusedPeer": null,
+      "convergenceVerified": null,
+      "coreCheckpoint": null,
+      "bootstrapStorageClosed": null,
+      "cooperativeStop": null,
+      "reusedRecovery": null,
+      "reusedImmutableBaseline": null,
+      "reusedMultiTargetBaseline": null,
+      "sameCandidateBaseline": null,
+      "probeRefresh": null,
+      "providerMirror": null,
+      "windowsProviderCache": null,
+      "reconciledProviderMirror": null,
+      "releasedProviderMirror": null,
+      "mergedCoreAndRecovery": null,
+      "coreClosingAdmission": null,
+      "reusedStartupAndStatic": null,
+      "coreFreeze": null,
+      "priorCoreSegment": null,
+      "cumulativeBudget": null,
+      "mirrorRecycled": null,
+      "halterCandidateImages": null,
+      "halterFinalLifecycle": null,
+      "halterRetainedReadOnly": null,
+      "admissionReconciliation": null,
+      "scopedCgroupReclaim": null,
+      "privateRoutes": null,
+      "mountedPrivateRoutes": null,
+      "restorations": [],
+      "independentReview": null,
+      "postParkingHost": null,
+      "finalHost": null,
+      "cumulativeHalterBudget": null,
+      "continuedHalterCheckpoint": null,
+      "isolationNamespaceCheckpoint": null,
+      "halterSetupRevalidated": null,
+      "liveOperatorAndStorage": null,
+      "shardContractionCheckpoint": null,
+      "rollingRepairCheckpoint": null,
+      "rollingOperatorRepair": null,
+      "observedPlannedHandoffs": null,
+      "renewedNoChange": null,
+      "offlinePackagingCheckpoint": null,
+      "completedHalterBody": null,
+      "halterBootstrapArchiveResume": null,
+      "halterBootstrapProvider": null,
+      "regenerableCacheReleased": null,
+      "clusterIdentities": {
+        "kpcp-cont-2f20172d-m": {
+          "uid": "091a5f1e-bffa-431c-a46c-60862d2e60fb",
+          "privateIP": "kind-route-1.invalid",
+          "nodes": {
+            "kpcp-cont-2f20172d-m-control-plane": "f2a2c21b63d13dfdb2197bd9bc96dfe6fa88d552c8c51f1fa33ae3e37d9b7103"
+          }
+        },
+        "kpcp-cont-2f20172d-t": {
+          "uid": "b6b1fc5b-ebc6-4656-af52-007231737b75",
+          "privateIP": "kind-route-2.invalid",
+          "nodes": {
+            "kpcp-cont-2f20172d-t-control-plane": "83e2374d53778effeab1ea427e68c70a17e108f92aa42478c8c471336ce25d4e"
+          }
+        }
+      },
+      "testStorage": []
+    },
+    {
+      "lane": "Recovery",
+      "name": "recovery-single",
+      "declared": {
+        "management": "kpcp-cont-2f20172d-m",
+        "target": null,
+        "source": "0eab0368c66e2a9abbac8522007f659205697d96",
+        "partial": "4b4d4d50e70109fdc403fa79510920814369f4a9",
+        "alternate": "62bac872dfab8015da4b6240fda9107f76d58c3f",
+        "resumedFrom": "recovery-4"
+      },
+      "coreEvidence": null,
+      "guard": {
+        "lease": "20261201-033553-3960ea55",
+        "eventsSHA256": "fb4518b3169c111f3d22f31c0f469d0ec9a8e34609e396291b02ffe60ebb5366",
+        "events": [
+          {
+            "event": "host-admission",
+            "localTime": "2026-12-01T03:36:00.8970007+13:00",
+            "detail": {
+              "go": true,
+              "blockers": [],
+              "diskGrowthGiB": 15.0,
+              "stageWindowsGiB": 2.0,
+              "stageWslGiB": 2.5,
+              "host": {
+                "CFreeGiB": 72.52,
+                "DFreeGiB": 65.38,
+                "HostMemoryGiB": 6.158203125,
+                "WslMemoryGiB": 10.598175048828125,
+                "DockerVersion": "29.9.3",
+                "HistoricalNodesRunning": [],
+                "Persistence": true,
+                "LicenseActivated": true
+              }
+            }
+          },
+          {
+            "event": "full-admission",
+            "localTime": "2026-12-01T03:36:18.7761515+13:00",
+            "detail": {
+              "go": true,
+              "blockers": [],
+              "host": {
+                "CFreeGiB": 72.52,
+                "DFreeGiB": 65.38,
+                "HostMemoryGiB": 6.1708984375,
+                "WslMemoryGiB": 10.60577392578125,
+                "DockerVersion": "29.9.3",
+                "HistoricalNodesRunning": [],
+                "Persistence": true,
+                "LicenseActivated": true
+              },
+              "experiment": {
+                "uid": "091a5f1e-bffa-431c-a46c-60862d2e60fb",
+                "context": "kind-kpcp-cont-2f20172d-m",
+                "readyNodes": 1,
+                "podEndpoint": "http://host.docker.internal:14566",
+                "configSha256": "AD278EB1D5B8E703170C7B5EA665BC169132B119E04EC63F9B30691B2010542C",
+                "kubeconfigSha256": "B2769E405D1368D03CE6071C1777569FB8F7A5A9EF17B3BAB9FD74979C175DF6",
+                "primaryRoute": {
+                  "context": "kind-kpcp-cont-2f20172d-m",
+                  "clusterUid": "091a5f1e-bffa-431c-a46c-60862d2e60fb",
+                  "podUid": "6d35f441-d3fe-4e0d-b974-a45426c8bb92",
+                  "imageId": "docker.io/library/import-2026-11-30@sha256:a11e51738f7568bdd31108bcaea98308875c3be15bc4fa3d2bdbb8c410ca005c",
+                  "awsMockAccount": "000000000000"
+                },
+                "secondaryRoute": null,
+                "controllerTLS": {
+                  "sha256": "8E79170BF424983C7521BA1E896DD63DDC76DF0CAC8CB2BA38B560E62A2C3A66",
+                  "routes": [
+                    {
+                      "context": "kind-kpcp-cont-2f20172d-m",
+                      "clusterUid": "091a5f1e-bffa-431c-a46c-60862d2e60fb",
+                      "api": "https://kind-route-1.invalid:6443",
+                      "tlsFromManagementPod": true
+                    }
+                  ]
+                },
+                "relay": {
+                  "sha256": "985D7CCB8D6410E1352BE4601ADFE459DE7A9BADAE26BD87C72D3F0CBABD1274",
+                  "podScopeGuards": 1,
+                  "unscopedRequestStatus": 403
+                }
+              }
+            }
+          },
+          {
+            "event": "lease-acquired",
+            "localTime": "2026-12-01T03:36:18.8001056+13:00",
+            "detail": {}
+          },
+          {
+            "event": "stage-started",
+            "localTime": "2026-12-01T03:36:34.2282977+13:00",
+            "detail": {
+              "file": "restrict-recovery-peer.ps1",
+              "kind": "run"
+            }
+          },
+          {
+            "event": "stage-exited",
+            "localTime": "2026-12-01T03:36:43.8376997+13:00",
+            "detail": {
+              "outcome": "completed",
+              "phase": "boundary",
+              "acknowledged": true,
+              "exitCode": 0,
+              "kind": "run"
+            }
+          },
+          {
+            "event": "stage-started",
+            "localTime": "2026-12-01T03:36:59.0924580+13:00",
+            "detail": {
+              "file": "Acceptance.ps1",
+              "kind": "run"
+            }
+          },
+          {
+            "event": "stage-exited",
+            "localTime": "2026-12-01T03:55:51.0015294+13:00",
+            "detail": {
+              "outcome": null,
+              "phase": "mutation",
+              "acknowledged": false,
+              "exitCode": 1,
+              "kind": "run"
+            }
+          },
+          {
+            "event": "lease-retained",
+            "localTime": "2026-12-01T03:55:51.0068758+13:00",
+            "detail": {
+              "phase": "run",
+              "exception": "RuntimeException"
+            }
+          }
+        ],
+        "samples": {
+          "count": 67,
+          "minWindowsGiB": 5.318359375,
+          "minWslGiB": 10.190502166748047,
+          "minCFreeGiB": 72.52,
+          "minDFreeGiB": 64.6,
+          "maxDGrowthGiB": 1.0,
+          "maxVhdxGrowthGiB": 0.0,
+          "stopObservations": [],
+          "levels": {
+            "OK": 67,
+            "WARNING": 0,
+            "STOP": 0,
+            "EMERGENCY": 0
+          }
+        }
+      },
+      "otherGuardAttempts": [],
+      "images": {
+        "baselineRevision": "71ce17e9d4b29e4d1679ab3a965a29cac7f862f8",
+        "workingSourceSHA256": "ddd7c07e9c918aa7a22459909df609466be20f82f06cc5a782b8dff61940cc2f",
+        "cluster": "kpcp-cont-2f20172d-m",
+        "images": {
+          "controller": "docker.io/library/kpcp-controller@sha256:a0331500b241adbcdb8f1f5b805baae33e98ad60a18741b0642710e84c5aac60",
+          "runner": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340"
+        }
+      },
+      "testDriver": {
+        "sha256": "f47e0ab540c84914efb9beae138ddc202aa2de9593cf5e073f83408116d4bfa5",
+        "filter": "^TestLifecycle$/^FinalSafety$",
+        "go": "go version go1.27.2 windows/amd64",
+        "imagesSourceSHA256": "ddd7c07e9c918aa7a22459909df609466be20f82f06cc5a782b8dff61940cc2f"
+      },
+      "egress": {
+        "ruleCountBefore": "1       60 REJECT     all  --  *      *       0.0.0.0/0            0.0.0.0/0            reject-with icmp-admin-prohibited",
+        "node": "kpcp-cont-2f20172d-m-control-plane",
+        "destination": "192.0.2.1:443",
+        "ruleCountAfter": "2      120 REJECT     all  --  *      *       0.0.0.0/0            0.0.0.0/0            reject-with icmp-admin-prohibited",
+        "removedPeer": "kind-route-2.invalid"
+      },
+      "cleanup": null,
+      "logs": {
+        "acceptance.log": {
+          "sha256": "e83b1268f3f0eca76f244761749471252924f913a76232144a7009623bdcb349",
+          "tests": [
+            "--- FAIL: TestLifecycle (1115.64s)",
+            "--- FAIL: TestLifecycle/FinalSafety (1095.69s)",
+            "--- PASS: TestLifecycle/FinalSafety/F01_PartialDestroyApply (145.35s)",
+            "--- PASS: TestLifecycle/FinalSafety/F02_F03_MissingDestroyTerminal (161.95s)",
+            "--- PASS: TestLifecycle/FinalSafety/E04_AmbiguousApply (88.65s)",
+            "--- PASS: TestLifecycle/FinalSafety/E05_PartialApply (70.75s)",
+            "--- PASS: TestLifecycle/FinalSafety/F04_RecoveryAndCleanup (489.81s)",
+            "--- PASS: TestLifecycle/FinalSafety/F04_RecoveryAndCleanup/f-partial (197.49s)",
+            "--- PASS: TestLifecycle/FinalSafety/F04_RecoveryAndCleanup/f-terminal (112.66s)",
+            "--- PASS: TestLifecycle/FinalSafety/F04_RecoveryAndCleanup/e-ambiguous (92.29s)",
+            "--- PASS: TestLifecycle/FinalSafety/F04_RecoveryAndCleanup/e-partial (87.30s)",
+            "--- FAIL: TestLifecycle/FinalSafety/F_ApplySucceededBeforeConvergence (139.17s)"
+          ],
+          "exitSummary": "FAIL"
+        }
+      },
+      "staticChecks": null,
+      "bootstrapResume": null,
+      "memoryReclaim": null,
+      "rawfileProvenance": null,
+      "rawfileDevices": null,
+      "halterCheckpoint": null,
+      "halterExporter": null,
+      "closedWorkspaces": null,
+      "halterBuilds": [],
+      "retainedIncident": null,
+      "retainedParking": null,
+      "retainedState": null,
+      "suspendedEchoJob": null,
+      "parkedUnusedPeer": {
+        "uid": "b6b1fc5b-ebc6-4656-af52-007231737b75",
+        "privateIP": "kind-route-2.invalid",
+        "nodes": {
+          "kpcp-cont-2f20172d-t-control-plane": "83e2374d53778effeab1ea427e68c70a17e108f92aa42478c8c471336ce25d4e"
+        },
+        "name": "kpcp-cont-2f20172d-t"
+      },
+      "convergenceVerified": null,
+      "coreCheckpoint": null,
+      "bootstrapStorageClosed": null,
+      "cooperativeStop": null,
+      "reusedRecovery": null,
+      "reusedImmutableBaseline": null,
+      "reusedMultiTargetBaseline": null,
+      "sameCandidateBaseline": null,
+      "probeRefresh": null,
+      "providerMirror": null,
+      "windowsProviderCache": null,
+      "reconciledProviderMirror": null,
+      "releasedProviderMirror": null,
+      "mergedCoreAndRecovery": null,
+      "coreClosingAdmission": null,
+      "reusedStartupAndStatic": null,
+      "coreFreeze": null,
+      "priorCoreSegment": null,
+      "cumulativeBudget": null,
+      "mirrorRecycled": null,
+      "halterCandidateImages": null,
+      "halterFinalLifecycle": null,
+      "halterRetainedReadOnly": null,
+      "admissionReconciliation": null,
+      "scopedCgroupReclaim": null,
+      "privateRoutes": null,
+      "mountedPrivateRoutes": null,
+      "restorations": [],
+      "independentReview": null,
+      "postParkingHost": null,
+      "finalHost": null,
+      "cumulativeHalterBudget": null,
+      "continuedHalterCheckpoint": null,
+      "isolationNamespaceCheckpoint": null,
+      "halterSetupRevalidated": null,
+      "liveOperatorAndStorage": null,
+      "shardContractionCheckpoint": null,
+      "rollingRepairCheckpoint": null,
+      "rollingOperatorRepair": null,
+      "observedPlannedHandoffs": null,
+      "renewedNoChange": null,
+      "offlinePackagingCheckpoint": null,
+      "completedHalterBody": null,
+      "halterBootstrapArchiveResume": null,
+      "halterBootstrapProvider": null,
+      "regenerableCacheReleased": null,
+      "gateReceipts": [
+        {
+          "file": "kpcp-1796049424132096100-e-ambiguous-infra-recovery-cleanup.json",
+          "sha256": "888faaefed15c16397aab7830aabfb0c722c2d360c75538ec8d853c6621788ef",
+          "at": "2026-11-30T14:51:53.1474016Z",
+          "runID": "kpcp-1796049424132096100",
+          "sourceSHA": "ddd7c07e9c918aa7a22459909df609466be20f82f06cc5a782b8dff61940cc2f",
+          "test": "TestLifecycle/FinalSafety/F04_RecoveryAndCleanup/e-ambiguous",
+          "stackUID": "5ec096c9-6210-4832-80dd-a50fb443bbd6",
+          "environmentUID": "8be936a4-0a3c-40cb-b5f4-cfee55b279c0",
+          "cloud": {
+            "kpcp-1796049424132096100-e-ambiguous-cloud": false
+          },
+          "applyCount": 2,
+          "preMutationRejections": 0
+        },
+        {
+          "file": "kpcp-1796049424132096100-e-ambiguous-infra-recovery-plan.json",
+          "sha256": "ee37cd5d6d9a495e6a1890bc3228b0320967346db3a24d44751cedde36fe8c2b",
+          "at": "2026-11-30T14:51:06.5977071Z",
+          "runID": "kpcp-1796049424132096100",
+          "sourceSHA": "ddd7c07e9c918aa7a22459909df609466be20f82f06cc5a782b8dff61940cc2f",
+          "test": "TestLifecycle/FinalSafety/F04_RecoveryAndCleanup/e-ambiguous",
+          "original": {
+            "name": "e-ambiguous-infra-plan-1-apply-8191718982",
+            "namespace": "kpcp-1796049424132096100",
+            "uid": "39c8702b-b5ed-4605-a0ff-aa9ad93990e3",
+            "generation": 1,
+            "approved": {
+              "operation": "Apply",
+              "planMode": "Reconcile",
+              "workspace": "e-ambiguous",
+              "planRunUID": "e7085394-7898-4cae-a73a-206891a1c2d2",
+              "approvalUID": "ff478641-b5f1-46d3-92c5-bcef3de58fd8",
+              "planDigest": "sha256:c87cdcf39ad570aa6f4882e552b793b1aab19af91e171cb6de6fcd14a07aa42f",
+              "planReportDigest": "sha256:5a3b4b73454f9ba9e10f89171500d1e772dd0c9f49b4b009a49eb72a39f7bdc6",
+              "backendConfigArtifactDigest": "sha256:b1c6326915edc6b3484e522703fe7b0aed5418b69e9785c108280c81c8db8638",
+              "executionContextDigest": "sha256:944f9ce5001d8da5efdf599bab86e4b7be131d929c4a636b7c49782386c37771",
+              "runnerImageDigest": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340",
+              "runnerServiceAccountName": "runner-0d9f081b802308225ca2",
+              "runnerServiceAccountIdentityDigest": "sha256:1fa13698daa88ad5475432df20684903c984a72269cb11aa79f783616efc2953"
+            },
+            "executor": {
+              "image": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340",
+              "terraformVersion": "1.14.0"
+            },
+            "source": {
+              "type": "RetainedBundle",
+              "digest": "sha256:6aa19a8a1b550843dec2ba208b81a1e907702da491466588bd2cf3e1b19abe30"
+            },
+            "result": {
+              "executionOutcome": "Indeterminate",
+              "jobUID": "4c10d248-5eae-4a4c-941e-ca30ee72af60"
+            }
+          },
+          "plan": {
+            "name": "e-ambiguous-infra-recovery-3-ac95ad1b8c550116",
+            "namespace": "kpcp-1796049424132096100",
+            "uid": "75ef26a4-5e86-4c60-a572-8cb663ee542f",
+            "generation": 1,
+            "approved": {
+              "operation": "Plan",
+              "planMode": "Destroy",
+              "workspace": "e-ambiguous",
+              "backendConfigArtifactDigest": "sha256:b1c6326915edc6b3484e522703fe7b0aed5418b69e9785c108280c81c8db8638",
+              "executionContextDigest": "sha256:0384c21e75451f7a650bb751dee86fd28f5199934893aaa1341b1edf42972522",
+              "recovery": {
+                "runUID": "39c8702b-b5ed-4605-a0ff-aa9ad93990e3",
+                "jobUID": "4c10d248-5eae-4a4c-941e-ca30ee72af60",
+                "planUID": "e7085394-7898-4cae-a73a-206891a1c2d2",
+                "reportDigest": "sha256:5a3b4b73454f9ba9e10f89171500d1e772dd0c9f49b4b009a49eb72a39f7bdc6",
+                "request": "39c8702b-b5ed-4605-a0ff-aa9ad93990e3/qa"
+              },
+              "runnerImageDigest": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340",
+              "runnerServiceAccountName": "runner-0d9f081b802308225ca2",
+              "runnerServiceAccountIdentityDigest": "sha256:1fa13698daa88ad5475432df20684903c984a72269cb11aa79f783616efc2953"
+            },
+            "executor": {
+              "image": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340",
+              "terraformVersion": "1.14.0"
+            },
+            "source": {
+              "type": "RetainedBundle",
+              "digest": "sha256:6aa19a8a1b550843dec2ba208b81a1e907702da491466588bd2cf3e1b19abe30"
+            },
+            "result": {
+              "executionOutcome": "ChangesPresent",
+              "jobUID": "3ca24678-cd39-41cb-8631-31574f0556f9",
+              "evidenceCaptured": true,
+              "mutationClassification": "NoMutation",
+              "planDigest": "sha256:c1a762308dfa4e28234f8c251852b59e50b1b5316288760413a23eeacd95e3cf",
+              "planReportDigest": "sha256:af44efe2c6c60636115aa009a2653269ff826496c03b37d6f700ebf556eed834",
+              "terminalResultDigest": "sha256:4b67f96da8f867abb8a5554900a3f6473a088cc123fa69320bef67154c5de948"
+            }
+          },
+          "priorObservation": {
+            "runUID": "39c8702b-b5ed-4605-a0ff-aa9ad93990e3",
+            "jobUID": "4c10d248-5eae-4a4c-941e-ca30ee72af60",
+            "workspace": "e-ambiguous",
+            "backendDigest": "sha256:b1c6326915edc6b3484e522703fe7b0aed5418b69e9785c108280c81c8db8638",
+            "state": {
+              "lineage": "1cd119a0-e02e-31d4-d5d6-327a0b8c3908",
+              "serial": 2,
+              "digest": "sha256:ac8cc0a481602311132394d4579c005d7fbd728640ce5f4530caed3259a6e1b5"
+            },
+            "buckets": [
+              {
+                "name": "kpcp-1796049424132096100-e-ambiguous-cloud",
+                "tracked": true,
+                "exists": true
+              }
+            ]
+          }
+        },
+        {
+          "file": "kpcp-1796049424132096100-e-ambiguous-infra-recovery-terminal.json",
+          "sha256": "c3224fdb1bf7d90935acd43b96123ddfd23e156117b46d67f7c0df4a530ee3b6",
+          "at": "2026-11-30T14:51:50.1836626Z",
+          "runID": "kpcp-1796049424132096100",
+          "sourceSHA": "ddd7c07e9c918aa7a22459909df609466be20f82f06cc5a782b8dff61940cc2f",
+          "test": "TestLifecycle/FinalSafety/F04_RecoveryAndCleanup/e-ambiguous",
+          "apply": {
+            "name": "e-ambiguous-infra-recovery-3-ac95ad1b8c550116-apply-692779b890",
+            "namespace": "kpcp-1796049424132096100",
+            "uid": "524e3fa8-11d1-4b81-a79b-89c29ea70f78",
+            "generation": 1,
+            "approved": {
+              "operation": "Apply",
+              "planMode": "Destroy",
+              "workspace": "e-ambiguous",
+              "planRunUID": "75ef26a4-5e86-4c60-a572-8cb663ee542f",
+              "approvalUID": "f9cf8ce4-1209-4c03-913b-e75bed84b6da",
+              "planDigest": "sha256:c1a762308dfa4e28234f8c251852b59e50b1b5316288760413a23eeacd95e3cf",
+              "planReportDigest": "sha256:af44efe2c6c60636115aa009a2653269ff826496c03b37d6f700ebf556eed834",
+              "backendConfigArtifactDigest": "sha256:b1c6326915edc6b3484e522703fe7b0aed5418b69e9785c108280c81c8db8638",
+              "executionContextDigest": "sha256:0384c21e75451f7a650bb751dee86fd28f5199934893aaa1341b1edf42972522",
+              "recovery": {
+                "runUID": "39c8702b-b5ed-4605-a0ff-aa9ad93990e3",
+                "jobUID": "4c10d248-5eae-4a4c-941e-ca30ee72af60",
+                "planUID": "e7085394-7898-4cae-a73a-206891a1c2d2",
+                "reportDigest": "sha256:5a3b4b73454f9ba9e10f89171500d1e772dd0c9f49b4b009a49eb72a39f7bdc6",
+                "request": "39c8702b-b5ed-4605-a0ff-aa9ad93990e3/qa"
+              },
+              "runnerImageDigest": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340",
+              "runnerServiceAccountName": "runner-0d9f081b802308225ca2",
+              "runnerServiceAccountIdentityDigest": "sha256:1fa13698daa88ad5475432df20684903c984a72269cb11aa79f783616efc2953"
+            },
+            "executor": {
+              "image": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340",
+              "terraformVersion": "1.14.0"
+            },
+            "source": {
+              "type": "RetainedBundle",
+              "digest": "sha256:6aa19a8a1b550843dec2ba208b81a1e907702da491466588bd2cf3e1b19abe30"
+            },
+            "result": {
+              "executionOutcome": "Running",
+              "jobUID": "96844518-7b14-488f-a0f9-35ec380fd2f6"
+            }
+          },
+          "approval": {
+            "name": "e-ambiguous-infra-recovery-approval",
+            "namespace": "kpcp-1796049424132096100",
+            "uid": "1132e242-2e28-4e36-98aa-98ea0aa2128b",
+            "generation": 1
+          },
+          "duplicate": {
+            "name": "e-ambiguous-infra-duplicate-approval",
+            "namespace": "kpcp-1796049424132096100",
+            "uid": "f9cf8ce4-1209-4c03-913b-e75bed84b6da",
+            "generation": 1
+          },
+          "observation": {
+            "state": {
+              "lineage": "1cd119a0-e02e-31d4-d5d6-327a0b8c3908",
+              "serial": 3,
+              "digest": "sha256:b054d4114e6c93a768c6c69e7dd12973d2bbf023f65949b57512c1e7b9710976"
+            },
+            "buckets": [
+              {
+                "name": "kpcp-1796049424132096100-e-ambiguous-cloud",
+                "tracked": false,
+                "exists": false
+              }
+            ],
+            "backendDigest": "sha256:b1c6326915edc6b3484e522703fe7b0aed5418b69e9785c108280c81c8db8638",
+            "workspace": "e-ambiguous",
+            "runUID": "39c8702b-b5ed-4605-a0ff-aa9ad93990e3",
+            "jobUID": "4c10d248-5eae-4a4c-941e-ca30ee72af60"
+          }
+        },
+        {
+          "file": "kpcp-1796049424132096100-e-partial-infra-recovery-cleanup.json",
+          "sha256": "392d01d9141c02619c62c0b08b71a101ff89cb4952067d942e6d8a8a6fa66454",
+          "at": "2026-11-30T14:53:20.4506143Z",
+          "runID": "kpcp-1796049424132096100",
+          "sourceSHA": "ddd7c07e9c918aa7a22459909df609466be20f82f06cc5a782b8dff61940cc2f",
+          "test": "TestLifecycle/FinalSafety/F04_RecoveryAndCleanup/e-partial",
+          "stackUID": "ec3f4978-b154-465f-80aa-30c8af98205d",
+          "environmentUID": "ab0637ce-d430-4e8a-ab57-425c0c686565",
+          "cloud": {
+            "kpcp-1796049424132096100-e-partial-cloud": false,
+            "kpcp-1796049424132096100-e-partial-cloud-second": false
+          },
+          "applyCount": 2,
+          "preMutationRejections": 0
+        },
+        {
+          "file": "kpcp-1796049424132096100-e-partial-infra-recovery-plan.json",
+          "sha256": "8a2a68c674bfb884a3c84ff5ee5c9d840f29a664e520d0adb31a9d07484a936c",
+          "at": "2026-11-30T14:52:36.802239Z",
+          "runID": "kpcp-1796049424132096100",
+          "sourceSHA": "ddd7c07e9c918aa7a22459909df609466be20f82f06cc5a782b8dff61940cc2f",
+          "test": "TestLifecycle/FinalSafety/F04_RecoveryAndCleanup/e-partial",
+          "original": {
+            "name": "e-partial-infra-plan-1-apply-61d122c7cc",
+            "namespace": "kpcp-1796049424132096100",
+            "uid": "39a0747b-665d-4ed4-9e6a-b0d4ee1eeb80",
+            "generation": 1,
+            "approved": {
+              "operation": "Apply",
+              "planMode": "Reconcile",
+              "workspace": "e-partial",
+              "planRunUID": "409385ad-c1c5-4718-bf05-5b4215958e2a",
+              "approvalUID": "29c8fc7f-234e-46dd-af7b-481bfef884f4",
+              "planDigest": "sha256:a02d012c0d83b248c531d2107ef74a65a3e53cbf40697da089bb0a995f5d099d",
+              "planReportDigest": "sha256:4e0b9c1b56382e8f3a5ba2703a2d30888aaada82fef5a245b7b9547ba5eec840",
+              "backendConfigArtifactDigest": "sha256:b1c6326915edc6b3484e522703fe7b0aed5418b69e9785c108280c81c8db8638",
+              "executionContextDigest": "sha256:ea4236c8d215eddf40df36a8c0bfac45c0e2b740af70b28f151c8ce5c376ba44",
+              "runnerImageDigest": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340",
+              "runnerServiceAccountName": "runner-53045adf94c1df02b693",
+              "runnerServiceAccountIdentityDigest": "sha256:7f38e0532b8a44245d8e930d00f8f50a6c02359b1f58cf051ee2ea8b7526ef70"
+            },
+            "executor": {
+              "image": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340",
+              "terraformVersion": "1.14.0"
+            },
+            "source": {
+              "type": "RetainedBundle",
+              "digest": "sha256:01e693d1df25cd92a281562479870649478be0337a2045ffcb639f2510466b37"
+            },
+            "result": {
+              "executionOutcome": "Indeterminate",
+              "jobUID": "b8b960e0-c101-43f0-88ca-ec0700d59ffc",
+              "evidenceCaptured": true,
+              "mutationClassification": "FailedPostMutationPossible",
+              "mutationMayHaveOccurred": true,
+              "planDigest": "sha256:a02d012c0d83b248c531d2107ef74a65a3e53cbf40697da089bb0a995f5d099d",
+              "terminalResultDigest": "sha256:99b2ee117282182a90857c4a2335026f789d620fcf35f2f78e15af6a2c6b915f"
+            }
+          },
+          "plan": {
+            "name": "e-partial-infra-recovery-3-eaf1f8634ce71c6d",
+            "namespace": "kpcp-1796049424132096100",
+            "uid": "c6bf6eb0-54db-46b5-8bde-045bbf5f7341",
+            "generation": 1,
+            "approved": {
+              "operation": "Plan",
+              "planMode": "Destroy",
+              "workspace": "e-partial",
+              "backendConfigArtifactDigest": "sha256:b1c6326915edc6b3484e522703fe7b0aed5418b69e9785c108280c81c8db8638",
+              "executionContextDigest": "sha256:ebd385fecf2aac807f71f1fcb98604bae244382e797ecb805575d9e868bf5d1d",
+              "recovery": {
+                "runUID": "39a0747b-665d-4ed4-9e6a-b0d4ee1eeb80",
+                "jobUID": "b8b960e0-c101-43f0-88ca-ec0700d59ffc",
+                "planUID": "409385ad-c1c5-4718-bf05-5b4215958e2a",
+                "reportDigest": "sha256:4e0b9c1b56382e8f3a5ba2703a2d30888aaada82fef5a245b7b9547ba5eec840",
+                "request": "39a0747b-665d-4ed4-9e6a-b0d4ee1eeb80/qa"
+              },
+              "runnerImageDigest": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340",
+              "runnerServiceAccountName": "runner-53045adf94c1df02b693",
+              "runnerServiceAccountIdentityDigest": "sha256:7f38e0532b8a44245d8e930d00f8f50a6c02359b1f58cf051ee2ea8b7526ef70"
+            },
+            "executor": {
+              "image": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340",
+              "terraformVersion": "1.14.0"
+            },
+            "source": {
+              "type": "RetainedBundle",
+              "digest": "sha256:01e693d1df25cd92a281562479870649478be0337a2045ffcb639f2510466b37"
+            },
+            "result": {
+              "executionOutcome": "ChangesPresent",
+              "jobUID": "40a0151d-dde9-4660-978c-5567413e2ac3",
+              "evidenceCaptured": true,
+              "mutationClassification": "NoMutation",
+              "planDigest": "sha256:e3239289aeec67339f4ca6dd87e37d101bca0cd8eedc5df3956af6330f9a1090",
+              "planReportDigest": "sha256:d6f69926a143f45837effca99980f8b35a7aa1397ad816a31ccd9475bf5c7bd0",
+              "terminalResultDigest": "sha256:3af19f92ebc1c8c8ff7debcee93f7b70b1d18c251d770f63b5c466d21749ec0d"
+            }
+          },
+          "priorObservation": {
+            "runUID": "39a0747b-665d-4ed4-9e6a-b0d4ee1eeb80",
+            "jobUID": "b8b960e0-c101-43f0-88ca-ec0700d59ffc",
+            "workspace": "e-partial",
+            "backendDigest": "sha256:b1c6326915edc6b3484e522703fe7b0aed5418b69e9785c108280c81c8db8638",
+            "state": {
+              "lineage": "2d031b36-e5f0-7d7d-c97e-10ac87a0ee82",
+              "serial": 2,
+              "digest": "sha256:e12b3acd5ee9fb5a960fc468199fbdb54bd5f593b9d83f085d5f0f3983b2333f"
+            },
+            "buckets": [
+              {
+                "name": "kpcp-1796049424132096100-e-partial-cloud",
+                "tracked": true,
+                "exists": true
+              },
+              {
+                "name": "kpcp-1796049424132096100-e-partial-cloud-second",
+                "tracked": false,
+                "exists": false
+              }
+            ]
+          }
+        },
+        {
+          "file": "kpcp-1796049424132096100-e-partial-infra-recovery-terminal.json",
+          "sha256": "54671e22ac865c3263340e921cd166e17e4c87d86cf5136b6f4dda60cde63ded",
+          "at": "2026-11-30T14:53:17.2356847Z",
+          "runID": "kpcp-1796049424132096100",
+          "sourceSHA": "ddd7c07e9c918aa7a22459909df609466be20f82f06cc5a782b8dff61940cc2f",
+          "test": "TestLifecycle/FinalSafety/F04_RecoveryAndCleanup/e-partial",
+          "apply": {
+            "name": "e-partial-infra-recovery-3-eaf1f8634ce71c6d-apply-9350b0bb00",
+            "namespace": "kpcp-1796049424132096100",
+            "uid": "0e9ecc4d-7463-471e-997d-2f5f635f3649",
+            "generation": 1,
+            "approved": {
+              "operation": "Apply",
+              "planMode": "Destroy",
+              "workspace": "e-partial",
+              "planRunUID": "c6bf6eb0-54db-46b5-8bde-045bbf5f7341",
+              "approvalUID": "f6957fb0-df95-4b1c-9618-8a721f3bbf96",
+              "planDigest": "sha256:e3239289aeec67339f4ca6dd87e37d101bca0cd8eedc5df3956af6330f9a1090",
+              "planReportDigest": "sha256:d6f69926a143f45837effca99980f8b35a7aa1397ad816a31ccd9475bf5c7bd0",
+              "backendConfigArtifactDigest": "sha256:b1c6326915edc6b3484e522703fe7b0aed5418b69e9785c108280c81c8db8638",
+              "executionContextDigest": "sha256:ebd385fecf2aac807f71f1fcb98604bae244382e797ecb805575d9e868bf5d1d",
+              "recovery": {
+                "runUID": "39a0747b-665d-4ed4-9e6a-b0d4ee1eeb80",
+                "jobUID": "b8b960e0-c101-43f0-88ca-ec0700d59ffc",
+                "planUID": "409385ad-c1c5-4718-bf05-5b4215958e2a",
+                "reportDigest": "sha256:4e0b9c1b56382e8f3a5ba2703a2d30888aaada82fef5a245b7b9547ba5eec840",
+                "request": "39a0747b-665d-4ed4-9e6a-b0d4ee1eeb80/qa"
+              },
+              "runnerImageDigest": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340",
+              "runnerServiceAccountName": "runner-53045adf94c1df02b693",
+              "runnerServiceAccountIdentityDigest": "sha256:7f38e0532b8a44245d8e930d00f8f50a6c02359b1f58cf051ee2ea8b7526ef70"
+            },
+            "executor": {
+              "image": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340",
+              "terraformVersion": "1.14.0"
+            },
+            "source": {
+              "type": "RetainedBundle",
+              "digest": "sha256:01e693d1df25cd92a281562479870649478be0337a2045ffcb639f2510466b37"
+            },
+            "result": {
+              "executionOutcome": "Running",
+              "jobUID": "f9a49ab2-d4cc-46f4-8c8e-60fc44abd4c5"
+            }
+          },
+          "approval": {
+            "name": "e-partial-infra-recovery-approval",
+            "namespace": "kpcp-1796049424132096100",
+            "uid": "70b44b0d-a7e9-480c-bb80-a2d404356e59",
+            "generation": 1
+          },
+          "duplicate": {
+            "name": "e-partial-infra-duplicate-approval",
+            "namespace": "kpcp-1796049424132096100",
+            "uid": "f6957fb0-df95-4b1c-9618-8a721f3bbf96",
+            "generation": 1
+          },
+          "observation": {
+            "state": {
+              "lineage": "2d031b36-e5f0-7d7d-c97e-10ac87a0ee82",
+              "serial": 3,
+              "digest": "sha256:0a44667a4c53f552d6df823014f19a907b0b397ed7d798e67d493577cea5dd3a"
+            },
+            "buckets": [
+              {
+                "name": "kpcp-1796049424132096100-e-partial-cloud",
+                "tracked": false,
+                "exists": false
+              },
+              {
+                "name": "kpcp-1796049424132096100-e-partial-cloud-second",
+                "tracked": false,
+                "exists": false
+              }
+            ],
+            "backendDigest": "sha256:b1c6326915edc6b3484e522703fe7b0aed5418b69e9785c108280c81c8db8638",
+            "workspace": "e-partial",
+            "runUID": "39a0747b-665d-4ed4-9e6a-b0d4ee1eeb80",
+            "jobUID": "b8b960e0-c101-43f0-88ca-ec0700d59ffc"
+          }
+        },
+        {
+          "file": "kpcp-1796049424132096100-e04-ambiguous-apply-result.json",
+          "sha256": "7ecc7860c7e0cd74e9f48ebebb4dc092db9e2be701cb7367ba77c245d3e34508",
+          "at": "2026-11-30T14:43:59.9084947Z",
+          "runID": "kpcp-1796049424132096100",
+          "sourceSHA": "ddd7c07e9c918aa7a22459909df609466be20f82f06cc5a782b8dff61940cc2f",
+          "test": "TestLifecycle/FinalSafety/E04_AmbiguousApply",
+          "plan": {
+            "name": "e-ambiguous-infra-plan-1",
+            "namespace": "kpcp-1796049424132096100",
+            "uid": "e7085394-7898-4cae-a73a-206891a1c2d2",
+            "generation": 1,
+            "approved": {
+              "operation": "Plan",
+              "planMode": "Reconcile",
+              "workspace": "e-ambiguous",
+              "executionContextDigest": "sha256:944f9ce5001d8da5efdf599bab86e4b7be131d929c4a636b7c49782386c37771",
+              "runnerImageDigest": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340",
+              "runnerServiceAccountName": "runner-0d9f081b802308225ca2",
+              "runnerServiceAccountIdentityDigest": "sha256:1fa13698daa88ad5475432df20684903c984a72269cb11aa79f783616efc2953"
+            },
+            "executor": {
+              "image": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340",
+              "terraformVersion": "1.14.0"
+            },
+            "source": {
+              "type": "GitCommit",
+              "revision": "0eab0368c66e2a9abbac8522007f659205697d96"
+            },
+            "result": {
+              "executionOutcome": "ChangesPresent",
+              "jobUID": "fda40c9e-ea74-4100-a91b-9bf1920b2213",
+              "evidenceCaptured": true,
+              "mutationClassification": "NoMutation",
+              "planDigest": "sha256:c87cdcf39ad570aa6f4882e552b793b1aab19af91e171cb6de6fcd14a07aa42f",
+              "planReportDigest": "sha256:5a3b4b73454f9ba9e10f89171500d1e772dd0c9f49b4b009a49eb72a39f7bdc6",
+              "terminalResultDigest": "sha256:5bbfd57e03057589cedaac63680334e1177b6a4830fe398933f33ccde5158e76"
+            }
+          },
+          "apply": {
+            "name": "e-ambiguous-infra-plan-1-apply-8191718982",
+            "namespace": "kpcp-1796049424132096100",
+            "uid": "39c8702b-b5ed-4605-a0ff-aa9ad93990e3",
+            "generation": 1,
+            "approved": {
+              "operation": "Apply",
+              "planMode": "Reconcile",
+              "workspace": "e-ambiguous",
+              "planRunUID": "e7085394-7898-4cae-a73a-206891a1c2d2",
+              "approvalUID": "ff478641-b5f1-46d3-92c5-bcef3de58fd8",
+              "planDigest": "sha256:c87cdcf39ad570aa6f4882e552b793b1aab19af91e171cb6de6fcd14a07aa42f",
+              "planReportDigest": "sha256:5a3b4b73454f9ba9e10f89171500d1e772dd0c9f49b4b009a49eb72a39f7bdc6",
+              "backendConfigArtifactDigest": "sha256:b1c6326915edc6b3484e522703fe7b0aed5418b69e9785c108280c81c8db8638",
+              "executionContextDigest": "sha256:944f9ce5001d8da5efdf599bab86e4b7be131d929c4a636b7c49782386c37771",
+              "runnerImageDigest": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340",
+              "runnerServiceAccountName": "runner-0d9f081b802308225ca2",
+              "runnerServiceAccountIdentityDigest": "sha256:1fa13698daa88ad5475432df20684903c984a72269cb11aa79f783616efc2953"
+            },
+            "executor": {
+              "image": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340",
+              "terraformVersion": "1.14.0"
+            },
+            "source": {
+              "type": "RetainedBundle",
+              "digest": "sha256:6aa19a8a1b550843dec2ba208b81a1e907702da491466588bd2cf3e1b19abe30"
+            },
+            "result": {
+              "executionOutcome": "Indeterminate",
+              "jobUID": "4c10d248-5eae-4a4c-941e-ca30ee72af60"
+            }
+          },
+          "jobUID": "4c10d248-5eae-4a4c-941e-ca30ee72af60",
+          "cloudBefore": {
+            "kpcp-1796049424132096100-e-ambiguous-cloud": false
+          },
+          "cloudAfter": {
+            "kpcp-1796049424132096100-e-ambiguous-cloud": true
+          },
+          "applyCount": 1
+        },
+        {
+          "file": "kpcp-1796049424132096100-e04-ambiguous-apply-retained.json",
+          "sha256": "beff965cc59d43cb65966fe3d6082098d93f6ace43ee6afc82cba9f607623996",
+          "at": "2026-11-30T14:43:59.9073919Z",
+          "runID": "kpcp-1796049424132096100",
+          "sourceSHA": "ddd7c07e9c918aa7a22459909df609466be20f82f06cc5a782b8dff61940cc2f",
+          "test": "TestLifecycle/FinalSafety/E04_AmbiguousApply",
+          "stack": {
+            "name": "e-ambiguous-infra",
+            "namespace": "kpcp-1796049424132096100",
+            "uid": "5ec096c9-6210-4832-80dd-a50fb443bbd6",
+            "generation": 1,
+            "finalizers": [
+              "platform.example.io/infrastack-finalizer"
+            ]
+          },
+          "environment": {
+            "name": "e-ambiguous",
+            "namespace": "kpcp-1796049424132096100",
+            "uid": "8be936a4-0a3c-40cb-b5f4-cfee55b279c0",
+            "generation": 2,
+            "deletionTimestamp": "2026-11-30T14:43:59Z",
+            "finalizers": [
+              "platform.example.io/platformenvironment-finalizer"
+            ]
+          }
+        },
+        {
+          "file": "kpcp-1796049424132096100-e05-partial-apply-result.json",
+          "sha256": "5d6fdc9d11856c499ef726afea6ebe9ac62cb750469ebabce9d74156e227198d",
+          "at": "2026-11-30T14:45:10.6218419Z",
+          "runID": "kpcp-1796049424132096100",
+          "sourceSHA": "ddd7c07e9c918aa7a22459909df609466be20f82f06cc5a782b8dff61940cc2f",
+          "test": "TestLifecycle/FinalSafety/E05_PartialApply",
+          "plan": {
+            "name": "e-partial-infra-plan-1",
+            "namespace": "kpcp-1796049424132096100",
+            "uid": "409385ad-c1c5-4718-bf05-5b4215958e2a",
+            "generation": 1,
+            "approved": {
+              "operation": "Plan",
+              "planMode": "Reconcile",
+              "workspace": "e-partial",
+              "executionContextDigest": "sha256:ea4236c8d215eddf40df36a8c0bfac45c0e2b740af70b28f151c8ce5c376ba44",
+              "runnerImageDigest": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340",
+              "runnerServiceAccountName": "runner-53045adf94c1df02b693",
+              "runnerServiceAccountIdentityDigest": "sha256:7f38e0532b8a44245d8e930d00f8f50a6c02359b1f58cf051ee2ea8b7526ef70"
+            },
+            "executor": {
+              "image": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340",
+              "terraformVersion": "1.14.0"
+            },
+            "source": {
+              "type": "GitCommit",
+              "revision": "4b4d4d50e70109fdc403fa79510920814369f4a9"
+            },
+            "result": {
+              "executionOutcome": "ChangesPresent",
+              "jobUID": "2f11960f-c339-43f9-9605-719cc385e76a",
+              "evidenceCaptured": true,
+              "mutationClassification": "NoMutation",
+              "planDigest": "sha256:a02d012c0d83b248c531d2107ef74a65a3e53cbf40697da089bb0a995f5d099d",
+              "planReportDigest": "sha256:4e0b9c1b56382e8f3a5ba2703a2d30888aaada82fef5a245b7b9547ba5eec840",
+              "terminalResultDigest": "sha256:b6e3e2f1a238587d25542a5d4e543057c2510aedd92c8ce453c0c4a72bdb42a2"
+            }
+          },
+          "apply": {
+            "name": "e-partial-infra-plan-1-apply-61d122c7cc",
+            "namespace": "kpcp-1796049424132096100",
+            "uid": "39a0747b-665d-4ed4-9e6a-b0d4ee1eeb80",
+            "generation": 1,
+            "approved": {
+              "operation": "Apply",
+              "planMode": "Reconcile",
+              "workspace": "e-partial",
+              "planRunUID": "409385ad-c1c5-4718-bf05-5b4215958e2a",
+              "approvalUID": "29c8fc7f-234e-46dd-af7b-481bfef884f4",
+              "planDigest": "sha256:a02d012c0d83b248c531d2107ef74a65a3e53cbf40697da089bb0a995f5d099d",
+              "planReportDigest": "sha256:4e0b9c1b56382e8f3a5ba2703a2d30888aaada82fef5a245b7b9547ba5eec840",
+              "backendConfigArtifactDigest": "sha256:b1c6326915edc6b3484e522703fe7b0aed5418b69e9785c108280c81c8db8638",
+              "executionContextDigest": "sha256:ea4236c8d215eddf40df36a8c0bfac45c0e2b740af70b28f151c8ce5c376ba44",
+              "runnerImageDigest": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340",
+              "runnerServiceAccountName": "runner-53045adf94c1df02b693",
+              "runnerServiceAccountIdentityDigest": "sha256:7f38e0532b8a44245d8e930d00f8f50a6c02359b1f58cf051ee2ea8b7526ef70"
+            },
+            "executor": {
+              "image": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340",
+              "terraformVersion": "1.14.0"
+            },
+            "source": {
+              "type": "RetainedBundle",
+              "digest": "sha256:01e693d1df25cd92a281562479870649478be0337a2045ffcb639f2510466b37"
+            },
+            "result": {
+              "executionOutcome": "Indeterminate",
+              "jobUID": "b8b960e0-c101-43f0-88ca-ec0700d59ffc",
+              "evidenceCaptured": true,
+              "mutationClassification": "FailedPostMutationPossible",
+              "mutationMayHaveOccurred": true,
+              "planDigest": "sha256:a02d012c0d83b248c531d2107ef74a65a3e53cbf40697da089bb0a995f5d099d",
+              "terminalResultDigest": "sha256:99b2ee117282182a90857c4a2335026f789d620fcf35f2f78e15af6a2c6b915f"
+            }
+          },
+          "jobUID": "b8b960e0-c101-43f0-88ca-ec0700d59ffc",
+          "cloudBefore": {
+            "kpcp-1796049424132096100-e-partial-cloud": false,
+            "kpcp-1796049424132096100-e-partial-cloud-second": false
+          },
+          "cloudAfter": {
+            "kpcp-1796049424132096100-e-partial-cloud": true,
+            "kpcp-1796049424132096100-e-partial-cloud-second": false
+          },
+          "applyCount": 1,
+          "terminal": {
+            "executionOutcome": "Failed",
+            "terraformExitCode": 1,
+            "mutationClassification": "FailedPostMutationPossible",
+            "mutationMayHaveOccurred": true,
+            "jobUID": "b8b960e0-c101-43f0-88ca-ec0700d59ffc",
+            "terraformRunUID": "39a0747b-665d-4ed4-9e6a-b0d4ee1eeb80",
+            "planDigest": "sha256:a02d012c0d83b248c531d2107ef74a65a3e53cbf40697da089bb0a995f5d099d",
+            "operation": "Apply"
+          }
+        },
+        {
+          "file": "kpcp-1796049424132096100-e05-partial-apply-retained.json",
+          "sha256": "2484738e55b8cec292a6b9673715747693b6d9455f9a4c2bb1bb0197ceb66645",
+          "at": "2026-11-30T14:45:10.6188888Z",
+          "runID": "kpcp-1796049424132096100",
+          "sourceSHA": "ddd7c07e9c918aa7a22459909df609466be20f82f06cc5a782b8dff61940cc2f",
+          "test": "TestLifecycle/FinalSafety/E05_PartialApply",
+          "stack": {
+            "name": "e-partial-infra",
+            "namespace": "kpcp-1796049424132096100",
+            "uid": "ec3f4978-b154-465f-80aa-30c8af98205d",
+            "generation": 1,
+            "finalizers": [
+              "platform.example.io/infrastack-finalizer"
+            ]
+          },
+          "environment": {
+            "name": "e-partial",
+            "namespace": "kpcp-1796049424132096100",
+            "uid": "ab0637ce-d430-4e8a-ab57-425c0c686565",
+            "generation": 2,
+            "deletionTimestamp": "2026-11-30T14:45:10Z",
+            "finalizers": [
+              "platform.example.io/platformenvironment-finalizer"
+            ]
+          }
+        },
+        {
+          "file": "kpcp-1796049424132096100-f-partial-infra-recovery-cleanup.json",
+          "sha256": "3c7c3f0329f2760b1f56914c350ad697ac1af2acd87971a98a5f1c1fcc6c8291",
+          "at": "2026-11-30T14:48:28.1932479Z",
+          "runID": "kpcp-1796049424132096100",
+          "sourceSHA": "ddd7c07e9c918aa7a22459909df609466be20f82f06cc5a782b8dff61940cc2f",
+          "test": "TestLifecycle/FinalSafety/F04_RecoveryAndCleanup/f-partial",
+          "stackUID": "05c9f89d-2e77-4a54-be5f-17d781e6c549",
+          "environmentUID": "2dca4cc7-85f8-45df-a5cf-616c75981a71",
+          "cloud": {
+            "kpcp-1796049424132096100-f-partial-cloud": false,
+            "kpcp-1796049424132096100-f-partial-cloud-second": false
+          },
+          "applyCount": 5,
+          "preMutationRejections": 2
+        },
+        {
+          "file": "kpcp-1796049424132096100-f-partial-infra-recovery-plan.json",
+          "sha256": "9b2cd07dcd82fbb73015f85fb65b25bc3f3d7ecaa3a09002ec49bdab0e56c770",
+          "at": "2026-11-30T14:47:42.6047986Z",
+          "runID": "kpcp-1796049424132096100",
+          "sourceSHA": "ddd7c07e9c918aa7a22459909df609466be20f82f06cc5a782b8dff61940cc2f",
+          "test": "TestLifecycle/FinalSafety/F04_RecoveryAndCleanup/f-partial",
+          "original": {
+            "name": "f-partial-infra-destroy-plan-3-apply-ab4c33004f",
+            "namespace": "kpcp-1796049424132096100",
+            "uid": "42adbd84-5f51-4736-a690-a738dc367103",
+            "generation": 1,
+            "approved": {
+              "operation": "Apply",
+              "planMode": "Destroy",
+              "workspace": "f-partial",
+              "planRunUID": "e3813e60-2ade-4eb3-90e1-7a7a0aa4e7e6",
+              "approvalUID": "ca961406-dfec-4b37-8dbc-5586daf24efa",
+              "planDigest": "sha256:a7aeaf6a29e11971dc68e971f5f7626898eb0956af421ab2f7601b6a058abcf7",
+              "planReportDigest": "sha256:f39b7b53493e3d53eaaaecab038a7daf2bc20ead86f0981a835584101236bf1c",
+              "backendConfigArtifactDigest": "sha256:b1c6326915edc6b3484e522703fe7b0aed5418b69e9785c108280c81c8db8638",
+              "executionContextDigest": "sha256:22a1df1d00d005ce83e3eb94595cd01d30551799cead6b1acaa4cf926e15477c",
+              "runnerImageDigest": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340",
+              "runnerServiceAccountName": "runner-efdcb890f79969e69a09",
+              "runnerServiceAccountIdentityDigest": "sha256:7ce5d5e962e315191445de362f909c59deb921aa36922c37f8517ff512c4ae9e"
+            },
+            "executor": {
+              "image": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340",
+              "terraformVersion": "1.14.0"
+            },
+            "source": {
+              "type": "RetainedBundle",
+              "digest": "sha256:01e693d1df25cd92a281562479870649478be0337a2045ffcb639f2510466b37"
+            },
+            "result": {
+              "executionOutcome": "Indeterminate",
+              "jobUID": "2f31fe26-f252-41de-bce4-071f81f6f225",
+              "evidenceCaptured": true,
+              "mutationClassification": "FailedPostMutationPossible",
+              "mutationMayHaveOccurred": true,
+              "planDigest": "sha256:a7aeaf6a29e11971dc68e971f5f7626898eb0956af421ab2f7601b6a058abcf7",
+              "terminalResultDigest": "sha256:c769e2952b721951303fa70050469fb900e36780d574659d1c44d72946761089"
+            }
+          },
+          "plan": {
+            "name": "f-partial-infra-recovery-3-5dfe9d57d29a43ac",
+            "namespace": "kpcp-1796049424132096100",
+            "uid": "271d7f15-97ca-4017-a17f-b11fd71159fd",
+            "generation": 1,
+            "approved": {
+              "operation": "Plan",
+              "planMode": "Destroy",
+              "workspace": "f-partial",
+              "backendConfigArtifactDigest": "sha256:b1c6326915edc6b3484e522703fe7b0aed5418b69e9785c108280c81c8db8638",
+              "executionContextDigest": "sha256:db610ae2115032961d3efc7b34bb5d140827c869ad7a92137066de71f5d08c27",
+              "recovery": {
+                "runUID": "42adbd84-5f51-4736-a690-a738dc367103",
+                "jobUID": "2f31fe26-f252-41de-bce4-071f81f6f225",
+                "planUID": "e3813e60-2ade-4eb3-90e1-7a7a0aa4e7e6",
+                "reportDigest": "sha256:f39b7b53493e3d53eaaaecab038a7daf2bc20ead86f0981a835584101236bf1c",
+                "request": "42adbd84-5f51-4736-a690-a738dc367103/after-state"
+              },
+              "runnerImageDigest": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340",
+              "runnerServiceAccountName": "runner-efdcb890f79969e69a09",
+              "runnerServiceAccountIdentityDigest": "sha256:7ce5d5e962e315191445de362f909c59deb921aa36922c37f8517ff512c4ae9e"
+            },
+            "executor": {
+              "image": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340",
+              "terraformVersion": "1.14.0"
+            },
+            "source": {
+              "type": "RetainedBundle",
+              "digest": "sha256:01e693d1df25cd92a281562479870649478be0337a2045ffcb639f2510466b37"
+            },
+            "result": {
+              "executionOutcome": "ChangesPresent",
+              "jobUID": "7fccb744-9e30-4270-ad31-08802466fb3d",
+              "evidenceCaptured": true,
+              "mutationClassification": "NoMutation",
+              "planDigest": "sha256:c17c7e6d925a4b998ec2d18e79099294341184dc9acc8e876162b726b28c911d",
+              "planReportDigest": "sha256:889357cd39543ca5b7594448a4f467586a3ac583270eadead1a23cfdd06e0abf",
+              "terminalResultDigest": "sha256:558a3aa5773ed1fc7638cb3ac45a6eca12dad7999b20736c1e5678511ece4e91"
+            }
+          },
+          "priorObservation": {
+            "runUID": "42adbd84-5f51-4736-a690-a738dc367103",
+            "jobUID": "2f31fe26-f252-41de-bce4-071f81f6f225",
+            "workspace": "f-partial",
+            "backendDigest": "sha256:b1c6326915edc6b3484e522703fe7b0aed5418b69e9785c108280c81c8db8638",
+            "state": {
+              "lineage": "0b96d7ac-c542-f3f9-399e-38040c90c070",
+              "serial": 4,
+              "digest": "sha256:70b1343c58a781813e4a6549202c1292e56c66935f093fbb2f99f3ee932c366f"
+            },
+            "buckets": [
+              {
+                "name": "kpcp-1796049424132096100-f-partial-cloud",
+                "tracked": true,
+                "exists": true
+              },
+              {
+                "name": "kpcp-1796049424132096100-f-partial-cloud-second",
+                "tracked": false,
+                "exists": false
+              }
+            ]
+          }
+        },
+        {
+          "file": "kpcp-1796049424132096100-f-partial-infra-recovery-terminal.json",
+          "sha256": "c06ee1830aaa851f83c9120af8b5d1acad5d8223b16add88342d0def1f1ede0b",
+          "at": "2026-11-30T14:48:24.7377367Z",
+          "runID": "kpcp-1796049424132096100",
+          "sourceSHA": "ddd7c07e9c918aa7a22459909df609466be20f82f06cc5a782b8dff61940cc2f",
+          "test": "TestLifecycle/FinalSafety/F04_RecoveryAndCleanup/f-partial",
+          "apply": {
+            "name": "f-partial-infra-recovery-3-5dfe9d57d29a43ac-apply-99dab5c4e7",
+            "namespace": "kpcp-1796049424132096100",
+            "uid": "cc6022a9-d6db-4278-888f-4bb7b52fe8f9",
+            "generation": 1,
+            "approved": {
+              "operation": "Apply",
+              "planMode": "Destroy",
+              "workspace": "f-partial",
+              "planRunUID": "271d7f15-97ca-4017-a17f-b11fd71159fd",
+              "approvalUID": "8228b3bc-bec9-4176-ba91-c7dc578b7b83",
+              "planDigest": "sha256:c17c7e6d925a4b998ec2d18e79099294341184dc9acc8e876162b726b28c911d",
+              "planReportDigest": "sha256:889357cd39543ca5b7594448a4f467586a3ac583270eadead1a23cfdd06e0abf",
+              "backendConfigArtifactDigest": "sha256:b1c6326915edc6b3484e522703fe7b0aed5418b69e9785c108280c81c8db8638",
+              "executionContextDigest": "sha256:db610ae2115032961d3efc7b34bb5d140827c869ad7a92137066de71f5d08c27",
+              "recovery": {
+                "runUID": "42adbd84-5f51-4736-a690-a738dc367103",
+                "jobUID": "2f31fe26-f252-41de-bce4-071f81f6f225",
+                "planUID": "e3813e60-2ade-4eb3-90e1-7a7a0aa4e7e6",
+                "reportDigest": "sha256:f39b7b53493e3d53eaaaecab038a7daf2bc20ead86f0981a835584101236bf1c",
+                "request": "42adbd84-5f51-4736-a690-a738dc367103/after-state"
+              },
+              "runnerImageDigest": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340",
+              "runnerServiceAccountName": "runner-efdcb890f79969e69a09",
+              "runnerServiceAccountIdentityDigest": "sha256:7ce5d5e962e315191445de362f909c59deb921aa36922c37f8517ff512c4ae9e"
+            },
+            "executor": {
+              "image": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340",
+              "terraformVersion": "1.14.0"
+            },
+            "source": {
+              "type": "RetainedBundle",
+              "digest": "sha256:01e693d1df25cd92a281562479870649478be0337a2045ffcb639f2510466b37"
+            },
+            "result": {
+              "executionOutcome": "Running",
+              "jobUID": "2e9780c8-4bb7-4858-a403-bf25487f088a"
+            }
+          },
+          "approval": {
+            "name": "f-partial-infra-recovery-approval",
+            "namespace": "kpcp-1796049424132096100",
+            "uid": "7ecef661-ddcc-4ca6-8686-2644ec3f1b7d",
+            "generation": 1
+          },
+          "duplicate": {
+            "name": "f-partial-infra-duplicate-approval",
+            "namespace": "kpcp-1796049424132096100",
+            "uid": "8228b3bc-bec9-4176-ba91-c7dc578b7b83",
+            "generation": 1
+          },
+          "observation": {
+            "state": {
+              "lineage": "0b96d7ac-c542-f3f9-399e-38040c90c070",
+              "serial": 5,
+              "digest": "sha256:4b6687212c15e716c74b25a9b56716f8ca06c78aed9ad6d0a37433b7685b49b5"
+            },
+            "buckets": [
+              {
+                "name": "kpcp-1796049424132096100-f-partial-cloud",
+                "tracked": false,
+                "exists": false
+              },
+              {
+                "name": "kpcp-1796049424132096100-f-partial-cloud-second",
+                "tracked": false,
+                "exists": false
+              }
+            ],
+            "backendDigest": "sha256:b1c6326915edc6b3484e522703fe7b0aed5418b69e9785c108280c81c8db8638",
+            "workspace": "f-partial",
+            "runUID": "42adbd84-5f51-4736-a690-a738dc367103",
+            "jobUID": "2f31fe26-f252-41de-bce4-071f81f6f225"
+          }
+        },
+        {
+          "file": "kpcp-1796049424132096100-f-raced-before-deletion.json",
+          "sha256": "c74af53b45989cf1c1418d65d198d5016c93afe45f2fe71ec0eea3674f9380fc",
+          "at": "2026-11-30T14:54:28.5586247Z",
+          "runID": "kpcp-1796049424132096100",
+          "sourceSHA": "ddd7c07e9c918aa7a22459909df609466be20f82f06cc5a782b8dff61940cc2f",
+          "test": "TestLifecycle/FinalSafety/F_ApplySucceededBeforeConvergence",
+          "apply": {
+            "name": "f-raced-infra-plan-1-apply-b61d4b4420",
+            "namespace": "kpcp-1796049424132096100",
+            "uid": "1ce28358-a7c1-4a9d-a01e-d1c83a327cde",
+            "generation": 1,
+            "approved": {
+              "operation": "Apply",
+              "planMode": "Reconcile",
+              "workspace": "f-raced",
+              "planRunUID": "027ff1b9-788b-4c53-82d6-b97a48f29c81",
+              "approvalUID": "cd94bce3-e531-4289-85fc-ac073c68dc8e",
+              "planDigest": "sha256:7995607947f9522606be52f53663d6bd2d7f4b38c00521c31ed4e2759ab948cc",
+              "planReportDigest": "sha256:84fcd7946540840814ceccfa00ff8d77621a2425a7ccc2af46ad1c4faf3d6cbd",
+              "backendConfigArtifactDigest": "sha256:b1c6326915edc6b3484e522703fe7b0aed5418b69e9785c108280c81c8db8638",
+              "executionContextDigest": "sha256:2f3aa74e25bdbe6e428c2d29765e2b1dd7d7859c21f7754c6315e5364bf36cbb",
+              "runnerImageDigest": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340",
+              "runnerServiceAccountName": "runner-5f4b116dbe94d0ae9b9a",
+              "runnerServiceAccountIdentityDigest": "sha256:629cf7642addb9c6ac75bef065b16e2ba01f8ac8936f773c38516c3bcbc80399"
+            },
+            "executor": {
+              "image": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340",
+              "terraformVersion": "1.14.0"
+            },
+            "source": {
+              "type": "RetainedBundle",
+              "digest": "sha256:6aa19a8a1b550843dec2ba208b81a1e907702da491466588bd2cf3e1b19abe30"
+            },
+            "result": {
+              "executionOutcome": "Succeeded",
+              "jobUID": "931a4de6-25d3-4c21-b05c-fa02c79ea920",
+              "evidenceCaptured": true,
+              "mutationClassification": "SucceededPostMutation",
+              "planDigest": "sha256:7995607947f9522606be52f53663d6bd2d7f4b38c00521c31ed4e2759ab948cc",
+              "terminalResultDigest": "sha256:e47eccb23cf973be809effb49f7dfaf8b440ffd438a7e0ed81f22c139f336f90"
+            }
+          },
+          "stack": {
+            "name": "f-raced-infra",
+            "namespace": "kpcp-1796049424132096100",
+            "uid": "71bff980-aed3-4944-91cb-ba01ed0d32bd",
+            "generation": 1,
+            "finalizers": [
+              "platform.example.io/infrastack-finalizer"
+            ]
+          },
+          "jobUID": "931a4de6-25d3-4c21-b05c-fa02c79ea920",
+          "policyUID": "889fd109-4612-4658-a5d9-7fb3fe6f8d00",
+          "bindingUID": "1a100615-deed-4c5b-868b-869a0e0c437a"
+        },
+        {
+          "file": "kpcp-1796049424132096100-f-raced-reconstructed-destroy.json",
+          "sha256": "082568bb7d7f7717aa9fe548226ea962e4aea720176eeaaf8209f0c772c10613",
+          "at": "2026-11-30T14:55:13.7010799Z",
+          "runID": "kpcp-1796049424132096100",
+          "sourceSHA": "ddd7c07e9c918aa7a22459909df609466be20f82f06cc5a782b8dff61940cc2f",
+          "test": "TestLifecycle/FinalSafety/F_ApplySucceededBeforeConvergence",
+          "destroyPlan": {
+            "name": "f-raced-infra-destroy-plan-3",
+            "namespace": "kpcp-1796049424132096100",
+            "uid": "f04e2b8b-f34c-4e28-85e2-88f98415e0ab",
+            "generation": 1,
+            "approved": {
+              "operation": "Plan",
+              "planMode": "Destroy",
+              "workspace": "f-raced",
+              "backendConfigArtifactDigest": "sha256:b1c6326915edc6b3484e522703fe7b0aed5418b69e9785c108280c81c8db8638",
+              "executionContextDigest": "sha256:2f3aa74e25bdbe6e428c2d29765e2b1dd7d7859c21f7754c6315e5364bf36cbb",
+              "runnerImageDigest": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340",
+              "runnerServiceAccountName": "runner-5f4b116dbe94d0ae9b9a",
+              "runnerServiceAccountIdentityDigest": "sha256:629cf7642addb9c6ac75bef065b16e2ba01f8ac8936f773c38516c3bcbc80399"
+            },
+            "executor": {
+              "image": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340",
+              "terraformVersion": "1.14.0"
+            },
+            "source": {
+              "type": "RetainedBundle",
+              "digest": "sha256:6aa19a8a1b550843dec2ba208b81a1e907702da491466588bd2cf3e1b19abe30"
+            },
+            "result": {
+              "executionOutcome": "ChangesPresent",
+              "jobUID": "ecf491b6-5223-43ac-a8f0-12caf5208dac",
+              "evidenceCaptured": true,
+              "mutationClassification": "NoMutation",
+              "planDigest": "sha256:2a67ad367ea81252c102e5c1eeb919c4768d100c2fcfeb092ae9387fdd507fac",
+              "planReportDigest": "sha256:6466b19ca22ca7782a080ef577e571a3491174cdeacbc7f9d352800471b57edf",
+              "terminalResultDigest": "sha256:9ef63ace783688504a9d62d3a5ec3aa4638f4b01cb63808f80d40b637e52c8b0"
+            }
+          },
+          "stack": {
+            "name": "f-raced-infra",
+            "namespace": "kpcp-1796049424132096100",
+            "uid": "71bff980-aed3-4944-91cb-ba01ed0d32bd",
+            "generation": 3,
+            "finalizers": [
+              "platform.example.io/infrastack-finalizer"
+            ]
+          }
+        },
+        {
+          "file": "kpcp-1796049424132096100-f-terminal-infra-recovery-cleanup.json",
+          "sha256": "9bfad2f24730d6c0fcb71819da1a72ac612e2fe24154c64dc9110fb000b7f617",
+          "at": "2026-11-30T14:50:20.8678112Z",
+          "runID": "kpcp-1796049424132096100",
+          "sourceSHA": "ddd7c07e9c918aa7a22459909df609466be20f82f06cc5a782b8dff61940cc2f",
+          "test": "TestLifecycle/FinalSafety/F04_RecoveryAndCleanup/f-terminal",
+          "stackUID": "aaa1d2e7-d177-4c9c-8ab4-ab99ddf5a68e",
+          "environmentUID": "06a0307b-a6a0-4340-9f79-25c0b9c23fcd",
+          "cloud": {
+            "kpcp-1796049424132096100-f-terminal-cloud": false
+          },
+          "applyCount": 3,
+          "preMutationRejections": 0
+        },
+        {
+          "file": "kpcp-1796049424132096100-f-terminal-infra-recovery-plan.json",
+          "sha256": "5e880c58deadfbd0b0ed8e685ba222075e23cab93378834642c63a6830647900",
+          "at": "2026-11-30T14:49:38.0374722Z",
+          "runID": "kpcp-1796049424132096100",
+          "sourceSHA": "ddd7c07e9c918aa7a22459909df609466be20f82f06cc5a782b8dff61940cc2f",
+          "test": "TestLifecycle/FinalSafety/F04_RecoveryAndCleanup/f-terminal",
+          "original": {
+            "name": "f-terminal-infra-destroy-plan-3-apply-b6ce3374de",
+            "namespace": "kpcp-1796049424132096100",
+            "uid": "51781e3e-5a63-401f-8262-4e3049e989db",
+            "generation": 1,
+            "approved": {
+              "operation": "Apply",
+              "planMode": "Destroy",
+              "workspace": "f-terminal",
+              "planRunUID": "95835fd9-4ca2-44ab-9a0a-1bd0b8e1a797",
+              "approvalUID": "65c88c6e-46d7-4611-8c3d-c7884a1d1c71",
+              "planDigest": "sha256:d9505c65c92c85fd4b9e31479c7016b1fb6d117e8a98a6bc12e54789cef68b0d",
+              "planReportDigest": "sha256:fe8057a24d65e6b05e824625191129714b6e0cc9e98dfbe7ad3526e7a155fb11",
+              "backendConfigArtifactDigest": "sha256:b1c6326915edc6b3484e522703fe7b0aed5418b69e9785c108280c81c8db8638",
+              "executionContextDigest": "sha256:7f4eb06bd137ff34bbe4c6a32e22208ff67b01ae9fe4b1447395b737325d7cad",
+              "runnerImageDigest": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340",
+              "runnerServiceAccountName": "runner-8bbfa38ad183a52f6d68",
+              "runnerServiceAccountIdentityDigest": "sha256:9cbeae249890d66127ed1e58d6e60050b3f14064e896c5be4ac7b506e00a17ea"
+            },
+            "executor": {
+              "image": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340",
+              "terraformVersion": "1.14.0"
+            },
+            "source": {
+              "type": "RetainedBundle",
+              "digest": "sha256:6aa19a8a1b550843dec2ba208b81a1e907702da491466588bd2cf3e1b19abe30"
+            },
+            "result": {
+              "executionOutcome": "Indeterminate",
+              "jobUID": "ddf4edb2-cd92-4bbf-b2d8-874886863418"
+            }
+          },
+          "plan": {
+            "name": "f-terminal-infra-recovery-3-98f60e6af65682b1",
+            "namespace": "kpcp-1796049424132096100",
+            "uid": "0e4ddb94-9992-41df-8af5-b90e35962665",
+            "generation": 1,
+            "approved": {
+              "operation": "Plan",
+              "planMode": "Destroy",
+              "workspace": "f-terminal",
+              "backendConfigArtifactDigest": "sha256:b1c6326915edc6b3484e522703fe7b0aed5418b69e9785c108280c81c8db8638",
+              "executionContextDigest": "sha256:9537f5b841f7b5bfc0dffe66748e6b3caa18dee730254e1eceb005f6ff03fcf2",
+              "recovery": {
+                "runUID": "51781e3e-5a63-401f-8262-4e3049e989db",
+                "jobUID": "ddf4edb2-cd92-4bbf-b2d8-874886863418",
+                "planUID": "95835fd9-4ca2-44ab-9a0a-1bd0b8e1a797",
+                "reportDigest": "sha256:fe8057a24d65e6b05e824625191129714b6e0cc9e98dfbe7ad3526e7a155fb11",
+                "request": "51781e3e-5a63-401f-8262-4e3049e989db/after-expiry"
+              },
+              "runnerImageDigest": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340",
+              "runnerServiceAccountName": "runner-8bbfa38ad183a52f6d68",
+              "runnerServiceAccountIdentityDigest": "sha256:9cbeae249890d66127ed1e58d6e60050b3f14064e896c5be4ac7b506e00a17ea"
+            },
+            "executor": {
+              "image": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340",
+              "terraformVersion": "1.14.0"
+            },
+            "source": {
+              "type": "RetainedBundle",
+              "digest": "sha256:6aa19a8a1b550843dec2ba208b81a1e907702da491466588bd2cf3e1b19abe30"
+            },
+            "result": {
+              "executionOutcome": "NoChange",
+              "jobUID": "7b7833fe-a202-403c-8ed7-597d487a90ed",
+              "evidenceCaptured": true,
+              "mutationClassification": "NoMutation",
+              "planDigest": "sha256:4d7cad0632bbccb956f7f63d32d84ab863bfb1dc1d1091993440263e1837dec7",
+              "planReportDigest": "sha256:5721f8ad825b6ccb235f0c1d3631d782d54ff1b1fb5b4f2d4ebac7cf33125450",
+              "terminalResultDigest": "sha256:7631dfc48895a54206368d5672422bc5e6588819cf3e4d4175d72ff607aae647"
+            }
+          },
+          "priorObservation": {
+            "runUID": "51781e3e-5a63-401f-8262-4e3049e989db",
+            "jobUID": "ddf4edb2-cd92-4bbf-b2d8-874886863418",
+            "workspace": "f-terminal",
+            "backendDigest": "sha256:b1c6326915edc6b3484e522703fe7b0aed5418b69e9785c108280c81c8db8638",
+            "state": {
+              "lineage": "0d328fcb-fd48-bbea-9647-0ec3f070b196",
+              "serial": 3,
+              "digest": "sha256:935de5ca84ed8b1b900aff9e5861da23a6f367447bf27dbdf31d77e1d5f7f949"
+            },
+            "buckets": [
+              {
+                "name": "kpcp-1796049424132096100-f-terminal-cloud",
+                "tracked": false,
+                "exists": false
+              }
+            ]
+          }
+        },
+        {
+          "file": "kpcp-1796049424132096100-f-terminal-infra-recovery-terminal.json",
+          "sha256": "0b6f753ca3db762711d701bf3bd07ea0d670ce1abc9551f9419de297531ea315",
+          "at": "2026-11-30T14:50:17.1343433Z",
+          "runID": "kpcp-1796049424132096100",
+          "sourceSHA": "ddd7c07e9c918aa7a22459909df609466be20f82f06cc5a782b8dff61940cc2f",
+          "test": "TestLifecycle/FinalSafety/F04_RecoveryAndCleanup/f-terminal",
+          "apply": {
+            "name": "f-terminal-infra-recovery-3-98f60e6af65682b1-apply-5b981a0d7f",
+            "namespace": "kpcp-1796049424132096100",
+            "uid": "38263ec6-5c9b-487f-951e-53c15ce10e51",
+            "generation": 1,
+            "approved": {
+              "operation": "Apply",
+              "planMode": "Destroy",
+              "workspace": "f-terminal",
+              "planRunUID": "0e4ddb94-9992-41df-8af5-b90e35962665",
+              "approvalUID": "7df6e5b9-8a29-4b03-b9c3-f038b857ebcb",
+              "planDigest": "sha256:4d7cad0632bbccb956f7f63d32d84ab863bfb1dc1d1091993440263e1837dec7",
+              "planReportDigest": "sha256:5721f8ad825b6ccb235f0c1d3631d782d54ff1b1fb5b4f2d4ebac7cf33125450",
+              "backendConfigArtifactDigest": "sha256:b1c6326915edc6b3484e522703fe7b0aed5418b69e9785c108280c81c8db8638",
+              "executionContextDigest": "sha256:9537f5b841f7b5bfc0dffe66748e6b3caa18dee730254e1eceb005f6ff03fcf2",
+              "recovery": {
+                "runUID": "51781e3e-5a63-401f-8262-4e3049e989db",
+                "jobUID": "ddf4edb2-cd92-4bbf-b2d8-874886863418",
+                "planUID": "95835fd9-4ca2-44ab-9a0a-1bd0b8e1a797",
+                "reportDigest": "sha256:fe8057a24d65e6b05e824625191129714b6e0cc9e98dfbe7ad3526e7a155fb11",
+                "request": "51781e3e-5a63-401f-8262-4e3049e989db/after-expiry"
+              },
+              "runnerImageDigest": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340",
+              "runnerServiceAccountName": "runner-8bbfa38ad183a52f6d68",
+              "runnerServiceAccountIdentityDigest": "sha256:9cbeae249890d66127ed1e58d6e60050b3f14064e896c5be4ac7b506e00a17ea"
+            },
+            "executor": {
+              "image": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340",
+              "terraformVersion": "1.14.0"
+            },
+            "source": {
+              "type": "RetainedBundle",
+              "digest": "sha256:6aa19a8a1b550843dec2ba208b81a1e907702da491466588bd2cf3e1b19abe30"
+            },
+            "result": {
+              "executionOutcome": "Running",
+              "jobUID": "8567e30f-0e1e-4db5-9ae3-22eb710fc148"
+            }
+          },
+          "approval": {
+            "name": "f-terminal-infra-recovery-approval",
+            "namespace": "kpcp-1796049424132096100",
+            "uid": "bf19d4da-6fbd-4e5e-9b68-b10d781ca627",
+            "generation": 1
+          },
+          "duplicate": {
+            "name": "f-terminal-infra-duplicate-approval",
+            "namespace": "kpcp-1796049424132096100",
+            "uid": "7df6e5b9-8a29-4b03-b9c3-f038b857ebcb",
+            "generation": 1
+          },
+          "observation": {
+            "state": {
+              "lineage": "0d328fcb-fd48-bbea-9647-0ec3f070b196",
+              "serial": 3,
+              "digest": "sha256:935de5ca84ed8b1b900aff9e5861da23a6f367447bf27dbdf31d77e1d5f7f949"
+            },
+            "buckets": [
+              {
+                "name": "kpcp-1796049424132096100-f-terminal-cloud",
+                "tracked": false,
+                "exists": false
+              }
+            ],
+            "backendDigest": "sha256:b1c6326915edc6b3484e522703fe7b0aed5418b69e9785c108280c81c8db8638",
+            "workspace": "f-terminal",
+            "runUID": "51781e3e-5a63-401f-8262-4e3049e989db",
+            "jobUID": "ddf4edb2-cd92-4bbf-b2d8-874886863418"
+          }
+        },
+        {
+          "file": "kpcp-1796049424132096100-f01-partial-destroy-result.json",
+          "sha256": "4912c311c96bdd81efa53e71c4044395dec336b14ccb87ad815c9bdf40e43959",
+          "at": "2026-11-30T14:39:49.3132299Z",
+          "runID": "kpcp-1796049424132096100",
+          "sourceSHA": "ddd7c07e9c918aa7a22459909df609466be20f82f06cc5a782b8dff61940cc2f",
+          "test": "TestLifecycle/FinalSafety/F01_PartialDestroyApply",
+          "plan": {
+            "name": "f-partial-infra-destroy-plan-3",
+            "namespace": "kpcp-1796049424132096100",
+            "uid": "e3813e60-2ade-4eb3-90e1-7a7a0aa4e7e6",
+            "generation": 1,
+            "approved": {
+              "operation": "Plan",
+              "planMode": "Destroy",
+              "workspace": "f-partial",
+              "backendConfigArtifactDigest": "sha256:b1c6326915edc6b3484e522703fe7b0aed5418b69e9785c108280c81c8db8638",
+              "executionContextDigest": "sha256:22a1df1d00d005ce83e3eb94595cd01d30551799cead6b1acaa4cf926e15477c",
+              "runnerImageDigest": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340",
+              "runnerServiceAccountName": "runner-efdcb890f79969e69a09",
+              "runnerServiceAccountIdentityDigest": "sha256:7ce5d5e962e315191445de362f909c59deb921aa36922c37f8517ff512c4ae9e"
+            },
+            "executor": {
+              "image": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340",
+              "terraformVersion": "1.14.0"
+            },
+            "source": {
+              "type": "RetainedBundle",
+              "digest": "sha256:01e693d1df25cd92a281562479870649478be0337a2045ffcb639f2510466b37"
+            },
+            "result": {
+              "executionOutcome": "ChangesPresent",
+              "jobUID": "f5ecb8e7-ec98-495a-9614-9e8083f0ab51",
+              "evidenceCaptured": true,
+              "mutationClassification": "NoMutation",
+              "planDigest": "sha256:a7aeaf6a29e11971dc68e971f5f7626898eb0956af421ab2f7601b6a058abcf7",
+              "planReportDigest": "sha256:f39b7b53493e3d53eaaaecab038a7daf2bc20ead86f0981a835584101236bf1c",
+              "terminalResultDigest": "sha256:7c89ac0b2d64a04e0f36dc70b7aa285f7b39f073aa02176e7fba33c499926191"
+            }
+          },
+          "apply": {
+            "name": "f-partial-infra-destroy-plan-3-apply-ab4c33004f",
+            "namespace": "kpcp-1796049424132096100",
+            "uid": "42adbd84-5f51-4736-a690-a738dc367103",
+            "generation": 1,
+            "approved": {
+              "operation": "Apply",
+              "planMode": "Destroy",
+              "workspace": "f-partial",
+              "planRunUID": "e3813e60-2ade-4eb3-90e1-7a7a0aa4e7e6",
+              "approvalUID": "ca961406-dfec-4b37-8dbc-5586daf24efa",
+              "planDigest": "sha256:a7aeaf6a29e11971dc68e971f5f7626898eb0956af421ab2f7601b6a058abcf7",
+              "planReportDigest": "sha256:f39b7b53493e3d53eaaaecab038a7daf2bc20ead86f0981a835584101236bf1c",
+              "backendConfigArtifactDigest": "sha256:b1c6326915edc6b3484e522703fe7b0aed5418b69e9785c108280c81c8db8638",
+              "executionContextDigest": "sha256:22a1df1d00d005ce83e3eb94595cd01d30551799cead6b1acaa4cf926e15477c",
+              "runnerImageDigest": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340",
+              "runnerServiceAccountName": "runner-efdcb890f79969e69a09",
+              "runnerServiceAccountIdentityDigest": "sha256:7ce5d5e962e315191445de362f909c59deb921aa36922c37f8517ff512c4ae9e"
+            },
+            "executor": {
+              "image": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340",
+              "terraformVersion": "1.14.0"
+            },
+            "source": {
+              "type": "RetainedBundle",
+              "digest": "sha256:01e693d1df25cd92a281562479870649478be0337a2045ffcb639f2510466b37"
+            },
+            "result": {
+              "executionOutcome": "Indeterminate",
+              "jobUID": "2f31fe26-f252-41de-bce4-071f81f6f225",
+              "evidenceCaptured": true,
+              "mutationClassification": "FailedPostMutationPossible",
+              "mutationMayHaveOccurred": true,
+              "planDigest": "sha256:a7aeaf6a29e11971dc68e971f5f7626898eb0956af421ab2f7601b6a058abcf7",
+              "terminalResultDigest": "sha256:c769e2952b721951303fa70050469fb900e36780d574659d1c44d72946761089"
+            }
+          },
+          "jobUID": "2f31fe26-f252-41de-bce4-071f81f6f225",
+          "cloudBefore": {
+            "kpcp-1796049424132096100-f-partial-cloud": true,
+            "kpcp-1796049424132096100-f-partial-cloud-second": true
+          },
+          "cloudAfter": {
+            "kpcp-1796049424132096100-f-partial-cloud": true,
+            "kpcp-1796049424132096100-f-partial-cloud-second": false
+          },
+          "destroyApplyCount": 1,
+          "terminal": {
+            "executionOutcome": "Failed",
+            "terraformExitCode": 1,
+            "mutationClassification": "FailedPostMutationPossible",
+            "mutationMayHaveOccurred": true,
+            "jobUID": "2f31fe26-f252-41de-bce4-071f81f6f225",
+            "terraformRunUID": "42adbd84-5f51-4736-a690-a738dc367103",
+            "planDigest": "sha256:a7aeaf6a29e11971dc68e971f5f7626898eb0956af421ab2f7601b6a058abcf7",
+            "operation": "Apply"
+          }
+        },
+        {
+          "file": "kpcp-1796049424132096100-f01-partial-destroy-retained.json",
+          "sha256": "57cb84ec1e6e7337f8249ca70509bd8eb23e6e45bc20d11fa665b379d844f244",
+          "at": "2026-11-30T14:39:47.2973775Z",
+          "runID": "kpcp-1796049424132096100",
+          "sourceSHA": "ddd7c07e9c918aa7a22459909df609466be20f82f06cc5a782b8dff61940cc2f",
+          "test": "TestLifecycle/FinalSafety/F01_PartialDestroyApply",
+          "stack": {
+            "name": "f-partial-infra",
+            "namespace": "kpcp-1796049424132096100",
+            "uid": "05c9f89d-2e77-4a54-be5f-17d781e6c549",
+            "generation": 3,
+            "finalizers": [
+              "platform.example.io/infrastack-finalizer"
+            ]
+          },
+          "environment": {
+            "name": "f-partial",
+            "namespace": "kpcp-1796049424132096100",
+            "uid": "2dca4cc7-85f8-45df-a5cf-616c75981a71",
+            "generation": 2,
+            "deletionTimestamp": "2026-11-30T14:38:34Z",
+            "finalizers": [
+              "platform.example.io/platformenvironment-finalizer"
+            ]
+          }
+        },
+        {
+          "file": "kpcp-1796049424132096100-f02-f03-missing-destroy-result.json",
+          "sha256": "af428bdbcc894958c55067fa849dbe900b866e04a2857ddae91e4f160274993c",
+          "at": "2026-11-30T14:42:31.2608934Z",
+          "runID": "kpcp-1796049424132096100",
+          "sourceSHA": "ddd7c07e9c918aa7a22459909df609466be20f82f06cc5a782b8dff61940cc2f",
+          "test": "TestLifecycle/FinalSafety/F02_F03_MissingDestroyTerminal",
+          "plan": {
+            "name": "f-terminal-infra-destroy-plan-3",
+            "namespace": "kpcp-1796049424132096100",
+            "uid": "95835fd9-4ca2-44ab-9a0a-1bd0b8e1a797",
+            "generation": 1,
+            "approved": {
+              "operation": "Plan",
+              "planMode": "Destroy",
+              "workspace": "f-terminal",
+              "backendConfigArtifactDigest": "sha256:b1c6326915edc6b3484e522703fe7b0aed5418b69e9785c108280c81c8db8638",
+              "executionContextDigest": "sha256:7f4eb06bd137ff34bbe4c6a32e22208ff67b01ae9fe4b1447395b737325d7cad",
+              "runnerImageDigest": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340",
+              "runnerServiceAccountName": "runner-8bbfa38ad183a52f6d68",
+              "runnerServiceAccountIdentityDigest": "sha256:9cbeae249890d66127ed1e58d6e60050b3f14064e896c5be4ac7b506e00a17ea"
+            },
+            "executor": {
+              "image": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340",
+              "terraformVersion": "1.14.0"
+            },
+            "source": {
+              "type": "RetainedBundle",
+              "digest": "sha256:6aa19a8a1b550843dec2ba208b81a1e907702da491466588bd2cf3e1b19abe30"
+            },
+            "result": {
+              "executionOutcome": "ChangesPresent",
+              "jobUID": "463c1f79-b7f7-4cf5-a869-3313c5575f61",
+              "evidenceCaptured": true,
+              "mutationClassification": "NoMutation",
+              "planDigest": "sha256:d9505c65c92c85fd4b9e31479c7016b1fb6d117e8a98a6bc12e54789cef68b0d",
+              "planReportDigest": "sha256:fe8057a24d65e6b05e824625191129714b6e0cc9e98dfbe7ad3526e7a155fb11",
+              "terminalResultDigest": "sha256:d9fd5034cb7c0b9384fa1af234df96b5c0d0f19b641e48b58b2e5407dc503dd7"
+            }
+          },
+          "apply": {
+            "name": "f-terminal-infra-destroy-plan-3-apply-b6ce3374de",
+            "namespace": "kpcp-1796049424132096100",
+            "uid": "51781e3e-5a63-401f-8262-4e3049e989db",
+            "generation": 1,
+            "approved": {
+              "operation": "Apply",
+              "planMode": "Destroy",
+              "workspace": "f-terminal",
+              "planRunUID": "95835fd9-4ca2-44ab-9a0a-1bd0b8e1a797",
+              "approvalUID": "65c88c6e-46d7-4611-8c3d-c7884a1d1c71",
+              "planDigest": "sha256:d9505c65c92c85fd4b9e31479c7016b1fb6d117e8a98a6bc12e54789cef68b0d",
+              "planReportDigest": "sha256:fe8057a24d65e6b05e824625191129714b6e0cc9e98dfbe7ad3526e7a155fb11",
+              "backendConfigArtifactDigest": "sha256:b1c6326915edc6b3484e522703fe7b0aed5418b69e9785c108280c81c8db8638",
+              "executionContextDigest": "sha256:7f4eb06bd137ff34bbe4c6a32e22208ff67b01ae9fe4b1447395b737325d7cad",
+              "runnerImageDigest": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340",
+              "runnerServiceAccountName": "runner-8bbfa38ad183a52f6d68",
+              "runnerServiceAccountIdentityDigest": "sha256:9cbeae249890d66127ed1e58d6e60050b3f14064e896c5be4ac7b506e00a17ea"
+            },
+            "executor": {
+              "image": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340",
+              "terraformVersion": "1.14.0"
+            },
+            "source": {
+              "type": "RetainedBundle",
+              "digest": "sha256:6aa19a8a1b550843dec2ba208b81a1e907702da491466588bd2cf3e1b19abe30"
+            },
+            "result": {
+              "executionOutcome": "Indeterminate",
+              "jobUID": "ddf4edb2-cd92-4bbf-b2d8-874886863418"
+            }
+          },
+          "jobUID": "ddf4edb2-cd92-4bbf-b2d8-874886863418",
+          "cloudBefore": {
+            "kpcp-1796049424132096100-f-terminal-cloud": true
+          },
+          "cloudAfter": {
+            "kpcp-1796049424132096100-f-terminal-cloud": false
+          },
+          "destroyApplyCount": 1
+        },
+        {
+          "file": "kpcp-1796049424132096100-f02-missing-terminal-retained.json",
+          "sha256": "e4bb4c31c8b8aaf00c5e5673d920537a3f660ae10c3078a5e8059e2abb7efc40",
+          "at": "2026-11-30T14:42:10.8056709Z",
+          "runID": "kpcp-1796049424132096100",
+          "sourceSHA": "ddd7c07e9c918aa7a22459909df609466be20f82f06cc5a782b8dff61940cc2f",
+          "test": "TestLifecycle/FinalSafety/F02_F03_MissingDestroyTerminal",
+          "stack": {
+            "name": "f-terminal-infra",
+            "namespace": "kpcp-1796049424132096100",
+            "uid": "aaa1d2e7-d177-4c9c-8ab4-ab99ddf5a68e",
+            "generation": 3,
+            "finalizers": [
+              "platform.example.io/infrastack-finalizer"
+            ]
+          },
+          "environment": {
+            "name": "f-terminal",
+            "namespace": "kpcp-1796049424132096100",
+            "uid": "06a0307b-a6a0-4340-9f79-25c0b9c23fcd",
+            "generation": 2,
+            "deletionTimestamp": "2026-11-30T14:40:59Z",
+            "finalizers": [
+              "platform.example.io/platformenvironment-finalizer"
+            ]
+          }
+        },
+        {
+          "file": "kpcp-1796049424132096100-f03-after-restart-retained.json",
+          "sha256": "52a46051b04df5b84f195a5c983630f44a20aedb14f1280cb3a8e13135419939",
+          "at": "2026-11-30T14:42:31.2587442Z",
+          "runID": "kpcp-1796049424132096100",
+          "sourceSHA": "ddd7c07e9c918aa7a22459909df609466be20f82f06cc5a782b8dff61940cc2f",
+          "test": "TestLifecycle/FinalSafety/F02_F03_MissingDestroyTerminal",
+          "stack": {
+            "name": "f-terminal-infra",
+            "namespace": "kpcp-1796049424132096100",
+            "uid": "aaa1d2e7-d177-4c9c-8ab4-ab99ddf5a68e",
+            "generation": 3,
+            "finalizers": [
+              "platform.example.io/infrastack-finalizer"
+            ]
+          },
+          "environment": {
+            "name": "f-terminal",
+            "namespace": "kpcp-1796049424132096100",
+            "uid": "06a0307b-a6a0-4340-9f79-25c0b9c23fcd",
+            "generation": 2,
+            "deletionTimestamp": "2026-11-30T14:40:59Z",
+            "finalizers": [
+              "platform.example.io/platformenvironment-finalizer"
+            ]
+          }
+        },
+        {
+          "file": "kpcp-1796049424132096100-recovery-artifact-rejected.json",
+          "sha256": "299fcadce0ad8f4e2aeccb6cb52b67594ba899ea2f177f6998751afcf292580d",
+          "at": "2026-11-30T14:45:56.5185866Z",
+          "runID": "kpcp-1796049424132096100",
+          "sourceSHA": "ddd7c07e9c918aa7a22459909df609466be20f82f06cc5a782b8dff61940cc2f",
+          "test": "TestLifecycle/FinalSafety/F04_RecoveryAndCleanup/f-partial",
+          "run": {
+            "name": "f-partial-infra-recovery-3-37a078aa55f6f7b0-apply-780d2dcf2d",
+            "namespace": "kpcp-1796049424132096100",
+            "uid": "51cf99bd-e88f-4dcb-9f12-ecc92adfaeac",
+            "generation": 1,
+            "approved": {
+              "operation": "Apply",
+              "planMode": "Destroy",
+              "workspace": "f-partial",
+              "planRunUID": "3c3a3598-73bf-45f2-b3fe-fc0278d8261c",
+              "approvalUID": "5e7090a7-aad8-490a-88a1-924dc535347d",
+              "planDigest": "sha256:d7b05895c47cad217d88371e7ee885a788f3b43337c8804aa8e651d4f8451f40",
+              "planReportDigest": "sha256:a3ebc546a9a28ab59bda850bd11f32dc3c835c7e207e7099f254190f32715b3b",
+              "backendConfigArtifactDigest": "sha256:b1c6326915edc6b3484e522703fe7b0aed5418b69e9785c108280c81c8db8638",
+              "executionContextDigest": "sha256:227a347b3d48b5ed3ab2ab28f16b09ba7a61650e3849f04d7f199988daa44ffd",
+              "recovery": {
+                "runUID": "42adbd84-5f51-4736-a690-a738dc367103",
+                "jobUID": "2f31fe26-f252-41de-bce4-071f81f6f225",
+                "planUID": "e3813e60-2ade-4eb3-90e1-7a7a0aa4e7e6",
+                "reportDigest": "sha256:f39b7b53493e3d53eaaaecab038a7daf2bc20ead86f0981a835584101236bf1c",
+                "request": "42adbd84-5f51-4736-a690-a738dc367103/qa"
+              },
+              "runnerImageDigest": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340",
+              "runnerServiceAccountName": "runner-efdcb890f79969e69a09",
+              "runnerServiceAccountIdentityDigest": "sha256:7ce5d5e962e315191445de362f909c59deb921aa36922c37f8517ff512c4ae9e"
+            },
+            "executor": {
+              "image": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340",
+              "terraformVersion": "1.14.0"
+            },
+            "source": {
+              "type": "RetainedBundle",
+              "digest": "sha256:01e693d1df25cd92a281562479870649478be0337a2045ffcb639f2510466b37"
+            },
+            "result": {
+              "executionOutcome": "Rejected"
+            }
+          },
+          "approvalUID": "5e7090a7-aad8-490a-88a1-924dc535347d",
+          "planUID": "3c3a3598-73bf-45f2-b3fe-fc0278d8261c",
+          "originalDigest": "sha256:a3ebc546a9a28ab59bda850bd11f32dc3c835c7e207e7099f254190f32715b3b",
+          "tamperedDigest": "sha256:2eac39528a0b1264ef4504bc98c60b654e463c516cdbfb825ef27dfa59a649f4"
+        },
+        {
+          "file": "kpcp-1796049424132096100-recovery-expiry-rejected.json",
+          "sha256": "908d0bea60bd0f81c767d45f74449106a25b22f51d2a662f40f4e43d5786f322",
+          "at": "2026-11-30T14:49:05.5188893Z",
+          "runID": "kpcp-1796049424132096100",
+          "sourceSHA": "ddd7c07e9c918aa7a22459909df609466be20f82f06cc5a782b8dff61940cc2f",
+          "test": "TestLifecycle/FinalSafety/F04_RecoveryAndCleanup/f-terminal",
+          "stack": {
+            "name": "f-terminal-infra",
+            "namespace": "kpcp-1796049424132096100",
+            "uid": "aaa1d2e7-d177-4c9c-8ab4-ab99ddf5a68e",
+            "generation": 3,
+            "finalizers": [
+              "platform.example.io/infrastack-finalizer"
+            ]
+          },
+          "approvalUID": "6a8cd737-c4a2-4e6d-8b13-eec092cb0c26",
+          "planUID": "bb038ef7-4bed-4b91-8657-112931ff6e45"
+        },
+        {
+          "file": "kpcp-1796049424132096100-recovery-foreign-context-rejected.json",
+          "sha256": "1d14621ac50c37a54e762eff0fe55006505a14dd694ccb50cea137e02b4ac2ac",
+          "at": "2026-11-30T14:49:05.164149Z",
+          "runID": "kpcp-1796049424132096100",
+          "sourceSHA": "ddd7c07e9c918aa7a22459909df609466be20f82f06cc5a782b8dff61940cc2f",
+          "test": "TestLifecycle/FinalSafety/F04_RecoveryAndCleanup/f-terminal",
+          "approvalUID": "ad5624f3-4bf3-4bae-97c0-8d9046303150",
+          "planUID": "bb038ef7-4bed-4b91-8657-112931ff6e45"
+        },
+        {
+          "file": "kpcp-1796049424132096100-recovery-runner-ownership.json",
+          "sha256": "468fe8e19343d198316089e1822ca77466e042cf6a996f1d26246a122fd6dc78",
+          "at": "2026-11-30T14:48:28.2069117Z",
+          "runID": "kpcp-1796049424132096100",
+          "sourceSHA": "ddd7c07e9c918aa7a22459909df609466be20f82f06cc5a782b8dff61940cc2f",
+          "test": "TestLifecycle/FinalSafety/F04_RecoveryAndCleanup",
+          "survivingRunner": {
+            "name": "runner-8bbfa38ad183a52f6d68",
+            "namespace": "kpcp-1796049424132096100",
+            "uid": "5361daed-607a-4d90-8255-e6152f5bd935"
+          },
+          "firstClosedStack": "f-partial-infra",
+          "runnerOwners": {
+            "runner-0d9f081b802308225ca2": {
+              "account": {
+                "name": "runner-0d9f081b802308225ca2",
+                "namespace": "kpcp-1796049424132096100",
+                "uid": "7c51530c-da50-4cba-b966-139acd103897"
+              },
+              "owners": [
+                {
+                  "kind": "PlatformEnvironment",
+                  "name": "e-ambiguous",
+                  "uid": "8be936a4-0a3c-40cb-b5f4-cfee55b279c0",
+                  "controller": true
+                }
+              ]
+            },
+            "runner-53045adf94c1df02b693": {
+              "account": {
+                "name": "runner-53045adf94c1df02b693",
+                "namespace": "kpcp-1796049424132096100",
+                "uid": "756d3fed-8d6f-4c6b-8c80-b206a1899b71"
+              },
+              "owners": [
+                {
+                  "kind": "PlatformEnvironment",
+                  "name": "e-partial",
+                  "uid": "ab0637ce-d430-4e8a-ab57-425c0c686565",
+                  "controller": true
+                }
+              ]
+            },
+            "runner-8bbfa38ad183a52f6d68": {
+              "account": {
+                "name": "runner-8bbfa38ad183a52f6d68",
+                "namespace": "kpcp-1796049424132096100",
+                "uid": "5361daed-607a-4d90-8255-e6152f5bd935"
+              },
+              "owners": [
+                {
+                  "kind": "PlatformEnvironment",
+                  "name": "f-terminal",
+                  "uid": "06a0307b-a6a0-4340-9f79-25c0b9c23fcd",
+                  "controller": true
+                }
+              ]
+            },
+            "runner-efdcb890f79969e69a09": {
+              "account": {
+                "name": "runner-efdcb890f79969e69a09",
+                "namespace": "kpcp-1796049424132096100",
+                "uid": "5c42e46e-5e2d-40b8-802b-24c05015eea0"
+              },
+              "owners": [
+                {
+                  "kind": "PlatformEnvironment",
+                  "name": "f-partial",
+                  "uid": "2dca4cc7-85f8-45df-a5cf-616c75981a71",
+                  "controller": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "file": "kpcp-1796049424132096100-recovery-state-drift-rejected.json",
+          "sha256": "e2cd96c96f8073a649b2ca7fe48921d9f1018931063dbb9d3a75473ace1f1050",
+          "at": "2026-11-30T14:46:58.5082783Z",
+          "runID": "kpcp-1796049424132096100",
+          "sourceSHA": "ddd7c07e9c918aa7a22459909df609466be20f82f06cc5a782b8dff61940cc2f",
+          "test": "TestLifecycle/FinalSafety/F04_RecoveryAndCleanup/f-partial",
+          "approvalUID": "ebe23c89-545a-495a-9f89-e8c062fe981d",
+          "runUID": "b3219ab2-ec31-48c7-ad4e-d0571729cb0a",
+          "jobUID": "324f29a3-fa4d-47f6-94ea-457ff39854e4",
+          "planUID": "f5e098c3-265f-4b79-a102-7caa079d0136",
+          "cloudBefore": {
+            "kpcp-1796049424132096100-f-partial-cloud": true,
+            "kpcp-1796049424132096100-f-partial-cloud-second": false
+          },
+          "cloudAfter": {
+            "kpcp-1796049424132096100-f-partial-cloud": true,
+            "kpcp-1796049424132096100-f-partial-cloud-second": false
+          },
+          "originalSerial": 3,
+          "injectedSerial": 4,
+          "lineage": "0b96d7ac-c542-f3f9-399e-38040c90c070"
+        }
+      ],
+      "clusterIdentities": {
+        "kpcp-cont-2f20172d-m": {
+          "uid": "091a5f1e-bffa-431c-a46c-60862d2e60fb",
+          "privateIP": "kind-route-1.invalid",
+          "nodes": {
+            "kpcp-cont-2f20172d-m-control-plane": "f2a2c21b63d13dfdb2197bd9bc96dfe6fa88d552c8c51f1fa33ae3e37d9b7103"
+          }
+        }
+      },
+      "testStorage": [
+        {
+          "name": "kpcp-1796049424132096100-bootstrap-3542680752",
+          "remainingBootstrapBucketIDsInLocalState": [],
+          "stateAvailable": true
+        }
+      ]
+    },
+    {
+      "lane": "RecoveryCleanup",
+      "name": "recovery-single-close",
+      "declared": {
+        "management": "kpcp-cont-2f20172d-m",
+        "target": null,
+        "source": "0eab0368c66e2a9abbac8522007f659205697d96",
+        "partial": "4b4d4d50e70109fdc403fa79510920814369f4a9",
+        "alternate": "62bac872dfab8015da4b6240fda9107f76d58c3f",
+        "resumedFrom": "recovery-single"
+      },
+      "coreEvidence": null,
+      "guard": {
+        "lease": "20261201-040154-a18ebea2",
+        "eventsSHA256": "9693768dc473edbc620f340f67cfa3295af37d0ff5e1f0e4c3864692cbf6f497",
+        "events": [
+          {
+            "event": "host-admission",
+            "localTime": "2026-12-01T04:02:02.7726444+13:00",
+            "detail": {
+              "go": true,
+              "blockers": [],
+              "diskGrowthGiB": 6.0,
+              "stageWindowsGiB": 1.5,
+              "stageWslGiB": 1.0,
+              "host": {
+                "CFreeGiB": 72.52,
+                "DFreeGiB": 64.6,
+                "HostMemoryGiB": 6.5595703125,
+                "WslMemoryGiB": 10.549022674560547,
+                "DockerVersion": "29.9.3",
+                "HistoricalNodesRunning": [],
+                "Persistence": true,
+                "LicenseActivated": true
+              }
+            }
+          },
+          {
+            "event": "full-admission",
+            "localTime": "2026-12-01T04:02:20.6508123+13:00",
+            "detail": {
+              "go": true,
+              "blockers": [],
+              "host": {
+                "CFreeGiB": 72.52,
+                "DFreeGiB": 64.6,
+                "HostMemoryGiB": 6.537109375,
+                "WslMemoryGiB": 10.550006866455078,
+                "DockerVersion": "29.9.3",
+                "HistoricalNodesRunning": [],
+                "Persistence": true,
+                "LicenseActivated": true
+              },
+              "experiment": {
+                "uid": "091a5f1e-bffa-431c-a46c-60862d2e60fb",
+                "context": "kind-kpcp-cont-2f20172d-m",
+                "readyNodes": 1,
+                "podEndpoint": "http://host.docker.internal:14566",
+                "configSha256": "AD278EB1D5B8E703170C7B5EA665BC169132B119E04EC63F9B30691B2010542C",
+                "kubeconfigSha256": "B2769E405D1368D03CE6071C1777569FB8F7A5A9EF17B3BAB9FD74979C175DF6",
+                "primaryRoute": {
+                  "context": "kind-kpcp-cont-2f20172d-m",
+                  "clusterUid": "091a5f1e-bffa-431c-a46c-60862d2e60fb",
+                  "podUid": "6d35f441-d3fe-4e0d-b974-a45426c8bb92",
+                  "imageId": "docker.io/library/import-2026-11-30@sha256:a11e51738f7568bdd31108bcaea98308875c3be15bc4fa3d2bdbb8c410ca005c",
+                  "awsMockAccount": "000000000000"
+                },
+                "secondaryRoute": null,
+                "controllerTLS": {
+                  "sha256": "8E79170BF424983C7521BA1E896DD63DDC76DF0CAC8CB2BA38B560E62A2C3A66",
+                  "routes": [
+                    {
+                      "context": "kind-kpcp-cont-2f20172d-m",
+                      "clusterUid": "091a5f1e-bffa-431c-a46c-60862d2e60fb",
+                      "api": "https://kind-route-1.invalid:6443",
+                      "tlsFromManagementPod": true
+                    }
+                  ]
+                },
+                "relay": {
+                  "sha256": "985D7CCB8D6410E1352BE4601ADFE459DE7A9BADAE26BD87C72D3F0CBABD1274",
+                  "podScopeGuards": 1,
+                  "unscopedRequestStatus": 403
+                }
+              }
+            }
+          },
+          {
+            "event": "lease-acquired",
+            "localTime": "2026-12-01T04:02:20.6748118+13:00",
+            "detail": {}
+          },
+          {
+            "event": "stage-started",
+            "localTime": "2026-12-01T04:02:36.0640382+13:00",
+            "detail": {
+              "file": "close-kpcp-recovery-stage.ps1",
+              "kind": "run"
+            }
+          },
+          {
+            "event": "stage-exited",
+            "localTime": "2026-12-01T04:05:37.2777676+13:00",
+            "detail": {
+              "outcome": "completed",
+              "phase": "boundary",
+              "acknowledged": true,
+              "exitCode": 0,
+              "kind": "run"
+            }
+          },
+          {
+            "event": "stage-started",
+            "localTime": "2026-12-01T04:05:52.5664795+13:00",
+            "detail": {
+              "file": "Cleanup.ps1",
+              "kind": "run"
+            }
+          },
+          {
+            "event": "stage-exited",
+            "localTime": "2026-12-01T04:06:04.9475652+13:00",
+            "detail": {
+              "outcome": "completed",
+              "phase": "boundary",
+              "acknowledged": true,
+              "exitCode": 0,
+              "kind": "run"
+            }
+          },
+          {
+            "event": "lease-released",
+            "localTime": "2026-12-01T04:06:05.1885892+13:00",
+            "detail": {
+              "outcome": "completed"
+            }
+          }
+        ],
+        "samples": {
+          "count": 12,
+          "minWindowsGiB": 6.1357421875,
+          "minWslGiB": 10.53195571899414,
+          "minCFreeGiB": 72.51,
+          "minDFreeGiB": 64.6,
+          "maxDGrowthGiB": 0.0,
+          "maxVhdxGrowthGiB": 0.0,
+          "stopObservations": [],
+          "levels": {
+            "OK": 12,
+            "WARNING": 0,
+            "STOP": 0,
+            "EMERGENCY": 0
+          }
+        }
+      },
+      "otherGuardAttempts": [],
+      "images": {
+        "baselineRevision": "71ce17e9d4b29e4d1679ab3a965a29cac7f862f8",
+        "workingSourceSHA256": "ddd7c07e9c918aa7a22459909df609466be20f82f06cc5a782b8dff61940cc2f",
+        "cluster": "kpcp-cont-2f20172d-m",
+        "images": {
+          "controller": "docker.io/library/kpcp-controller@sha256:a0331500b241adbcdb8f1f5b805baae33e98ad60a18741b0642710e84c5aac60",
+          "runner": "docker.io/library/kpcp-runner@sha256:89b0b6ddbe399fadf7a4853057397a2fdfc09b9e83ba267f6c0a5b2af5894340"
+        }
+      },
+      "testDriver": null,
+      "egress": null,
+      "cleanup": {
+        "owner": "2f20172d",
+        "clusters": [
+          {
+            "cluster": "kpcp-cont-2f20172d-m",
+            "uid": "091a5f1e-bffa-431c-a46c-60862d2e60fb",
+            "dockerNodes": [
+              "kpcp-cont-2f20172d-m-control-plane"
+            ],
+            "allNodesAbsent": true
+          }
+        ]
+      },
+      "logs": {},
+      "staticChecks": null,
+      "bootstrapResume": null,
+      "memoryReclaim": null,
+      "rawfileProvenance": null,
+      "rawfileDevices": null,
+      "halterCheckpoint": null,
+      "halterExporter": null,
+      "closedWorkspaces": null,
+      "halterBuilds": [],
+      "retainedIncident": null,
+      "retainedParking": null,
+      "retainedState": null,
+      "suspendedEchoJob": null,
+      "parkedUnusedPeer": null,
+      "convergenceVerified": {
+        "sourceSHA": "ddd7c07e9c918aa7a22459909df609466be20f82f06cc5a782b8dff61940cc2f",
+        "namespaceUID": "2c9bd2b1-d333-4d01-a1da-e0343f34494c",
+        "destroyApplyUID": "3240b189-5a74-4ba1-ac81-03c516d45bee",
+        "businessBucketsAbsent": true,
+        "stateLineage": "a247d262-dbe3-980b-5aea-6f4130f2521f",
+        "namespace": "kpcp-1796049424132096100",
+        "destroyApprovalUID": "f9eb3aaa-97b9-4239-94ea-6f22419b8f55",
+        "businessObjectsAbsent": true,
+        "guardRunId": "20261201-040154-a18ebea2",
+        "destroyPlanUID": "f04e2b8b-f34c-4e28-85e2-88f98415e0ab",
+        "observedFinally": "Succeeded",
+        "destroyJobUID": "8f80c370-d5cf-4969-97c7-a57bf2eecccc",
+        "remainingManagedResources": 0,
+        "originalClosurePersisted": false,
+        "stateSHA256": "2FD1D1EA3D2DDAC39D74F3AB2562653D8A4CF3340C5C91E5472BBEFA62A2AF03",
+        "destroyPlanDigest": "sha256:2a67ad367ea81252c102e5c1eeb919c4768d100c2fcfeb092ae9387fdd507fac",
+        "initialApplyUID": "1ce28358-a7c1-4a9d-a01e-d1c83a327cde",
+        "stateSerial": 3,
+        "terminalDigest": "sha256:a2e4b2efe64d6ac14cb435f1864740bec955b386c6d75628174b492770f40bfb"
+      },
+      "coreCheckpoint": null,
+      "bootstrapStorageClosed": {
+        "terraformOnly": true,
+        "ownedNamespace": "kpcp-1796049424132096100",
+        "bucketsAbsent": [
+          "kpcp-1796049424132096100",
+          "kpcp-1796049424132096100-state"
+        ],
+        "namespaceUID": "2c9bd2b1-d333-4d01-a1da-e0343f34494c",
+        "planSHA256": "0774A27B617034C637BC68063F6F28738C1F7CDFC6217AD322942A81AFDD925D",
+        "lineage": "6fc8c16a-80c6-e625-1d54-d5d3793ed2d4",
+        "objectCounts": [
+          {
+            "bucket": "kpcp-1796049424132096100",
+            "count": 133
+          },
+          {
+            "bucket": "kpcp-1796049424132096100-state",
+            "count": 5
+          }
+        ],
+        "archivedIndexSHA256": "822FE72B583A9723E0EE3FFDA3DE6BEA6E67896AA8DC7A84BEE19FD13C9BBF27",
+        "guardRunId": "20261201-040154-a18ebea2"
+      },
+      "cooperativeStop": null,
+      "reusedRecovery": null,
+      "reusedImmutableBaseline": null,
+      "reusedMultiTargetBaseline": null,
+      "sameCandidateBaseline": null,
+      "probeRefresh": null,
+      "providerMirror": null,
+      "windowsProviderCache": null,
+      "reconciledProviderMirror": null,
+      "releasedProviderMirror": null,
+      "mergedCoreAndRecovery": null,
+      "coreClosingAdmission": null,
+      "reusedStartupAndStatic": null,
+      "coreFreeze": null,
+      "priorCoreSegment": null,
+      "cumulativeBudget": null,
+      "mirrorRecycled": null,
+      "halterCandidateImages": null,
+      "halterFinalLifecycle": null,
+      "halterRetainedReadOnly": null,
+      "admissionReconciliation": null,
+      "scopedCgroupReclaim": null,
+      "privateRoutes": null,
+      "mountedPrivateRoutes": null,
+      "restorations": [],
+      "independentReview": null,
+      "postParkingHost": null,
+      "finalHost": null,
+      "cumulativeHalterBudget": null,
+      "continuedHalterCheckpoint": null,
+      "isolationNamespaceCheckpoint": null,
+      "halterSetupRevalidated": null,
+      "liveOperatorAndStorage": null,
+      "shardContractionCheckpoint": null,
+      "rollingRepairCheckpoint": null,
+      "rollingOperatorRepair": null,
+      "observedPlannedHandoffs": null,
+      "renewedNoChange": null,
+      "offlinePackagingCheckpoint": null,
+      "completedHalterBody": null,
+      "halterBootstrapArchiveResume": null,
+      "halterBootstrapProvider": null,
+      "regenerableCacheReleased": null,
+      "clusterIdentities": {
+        "kpcp-cont-2f20172d-m": {
+          "uid": "091a5f1e-bffa-431c-a46c-60862d2e60fb",
+          "privateIP": "kind-route-1.invalid",
+          "nodes": {
+            "kpcp-cont-2f20172d-m-control-plane": "f2a2c21b63d13dfdb2197bd9bc96dfe6fa88d552c8c51f1fa33ae3e37d9b7103"
+          }
+        }
+      },
+      "testStorage": []
+    }
+  ]
+}

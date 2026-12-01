@@ -1,0 +1,5 @@
+{
+  "dockerDataRoot": "D:\\kpcp-lab\\docker",
+  "localStackState": "D:\\kpcp-lab\\localstack-state",
+  "protectedKindClusters": []
+}

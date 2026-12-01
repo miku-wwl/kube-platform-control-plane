@@ -23,30 +23,31 @@ import (
 )
 
 type terminalResult struct {
-	RunUID                   string    `json:"terraformRunUID"`
-	JobUID                   string    `json:"jobUID,omitempty"`
-	StartedAt                time.Time `json:"startedAt"`
-	FinishedAt               time.Time `json:"finishedAt"`
-	Operation                string    `json:"operation"`
-	TerraformExitCode        int       `json:"terraformExitCode"`
-	ExecutionOutcome         string    `json:"executionOutcome"`
-	MutationClassification   string    `json:"mutationClassification,omitempty"`
-	MutationMayHaveOccurred  bool      `json:"mutationMayHaveOccurred"`
-	ArtifactsReady           bool      `json:"artifactsReady"`
-	HasChanges               bool      `json:"hasChanges"`
-	Error                    string    `json:"error,omitempty"`
-	PlanRef                  string    `json:"planRef,omitempty"`
-	PlanDigest               string    `json:"planDigest,omitempty"`
-	SourceBundleRef          string    `json:"sourceBundleRef,omitempty"`
-	SourceBundleDigest       string    `json:"sourceBundleDigest,omitempty"`
-	BackendConfigRef         string    `json:"backendConfigRef,omitempty"`
-	BackendConfigDigest      string    `json:"backendConfigDigest,omitempty"`
-	PlanReportRef            string    `json:"planReportRef,omitempty"`
-	PlanReportDigest         string    `json:"planReportDigest,omitempty"`
-	TerminalResultRef        string    `json:"terminalResultRef,omitempty"`
-	EffectivePlanInputDigest string    `json:"effectivePlanInputDigest,omitempty"`
-	TargetDiscoveryRef       string    `json:"targetDiscoveryRef,omitempty"`
-	TargetDiscoveryDigest    string    `json:"targetDiscoveryDigest,omitempty"`
+	Recovery                 *terraform.RecoveryObservation `json:"recovery,omitempty"`
+	RunUID                   string                         `json:"terraformRunUID"`
+	JobUID                   string                         `json:"jobUID,omitempty"`
+	StartedAt                time.Time                      `json:"startedAt"`
+	FinishedAt               time.Time                      `json:"finishedAt"`
+	Operation                string                         `json:"operation"`
+	TerraformExitCode        int                            `json:"terraformExitCode"`
+	ExecutionOutcome         string                         `json:"executionOutcome"`
+	MutationClassification   string                         `json:"mutationClassification,omitempty"`
+	MutationMayHaveOccurred  bool                           `json:"mutationMayHaveOccurred"`
+	ArtifactsReady           bool                           `json:"artifactsReady"`
+	HasChanges               bool                           `json:"hasChanges"`
+	Error                    string                         `json:"error,omitempty"`
+	PlanRef                  string                         `json:"planRef,omitempty"`
+	PlanDigest               string                         `json:"planDigest,omitempty"`
+	SourceBundleRef          string                         `json:"sourceBundleRef,omitempty"`
+	SourceBundleDigest       string                         `json:"sourceBundleDigest,omitempty"`
+	BackendConfigRef         string                         `json:"backendConfigRef,omitempty"`
+	BackendConfigDigest      string                         `json:"backendConfigDigest,omitempty"`
+	PlanReportRef            string                         `json:"planReportRef,omitempty"`
+	PlanReportDigest         string                         `json:"planReportDigest,omitempty"`
+	TerminalResultRef        string                         `json:"terminalResultRef,omitempty"`
+	EffectivePlanInputDigest string                         `json:"effectivePlanInputDigest,omitempty"`
+	TargetDiscoveryRef       string                         `json:"targetDiscoveryRef,omitempty"`
+	TargetDiscoveryDigest    string                         `json:"targetDiscoveryDigest,omitempty"`
 }
 
 func main() {
@@ -75,7 +76,7 @@ func main() {
 	var targetDiscoveryRef string
 	var targetDiscoveryDigest string
 	var runUID string
-	var expectedVersion string
+	var expectedVersion, recoverySource, planReportRef, planReportDigest string
 
 	flag.StringVar(&operation, "operation", "", "Terraform operation: Plan or Apply")
 	flag.StringVar(&workingDir, "working-dir", "/workspace/terraform", "absolute Terraform working directory")
@@ -103,10 +104,14 @@ func main() {
 	flag.StringVar(&targetDiscoveryDigest, "target-discovery-digest", "", "trusted target discovery digest to retain for Destroy")
 	flag.StringVar(&runUID, "run-uid", "", "immutable TerraformRun UID")
 	flag.StringVar(&expectedVersion, "expected-terraform-version", "", "expected Terraform version")
+	flag.StringVar(&recoverySource, "recovery-source", "", "retained mutating execution identity")
+	flag.StringVar(&planReportRef, "plan-report-ref", "", "approved recovery Plan report key")
+	flag.StringVar(&planReportDigest, "plan-report-digest", "", "approved recovery Plan report digest")
 	flag.Parse()
 	startedAt := time.Now().UTC()
 
 	request := terraform.Request{
+		RecordState:                    operation == "Plan",
 		WorkingDir:                     workingDir,
 		Workspace:                      workspace,
 		BackendConfigPath:              backendConfig,
@@ -164,12 +169,25 @@ func main() {
 	if prepareErr == nil {
 		prepareErr = terraform.ValidateModule(request.WorkingDir, expectedVersion, inputs)
 	}
+	var stateBucket string
 	if prepareErr == nil {
 		content, err := os.ReadFile(request.BackendConfigPath)
 		if err != nil {
 			prepareErr = err
 		} else {
-			prepareErr = terraform.ValidateBackendProfile(content, &profile)
+			stateBucket, prepareErr = terraform.BackendBucketForProfile(content, &profile)
+		}
+	}
+	var recovery *terraform.RecoveryObservation
+	if prepareErr == nil && recoverySource != "" {
+		var source platform.RecoverySource
+		prepareErr = json.Unmarshal([]byte(recoverySource), &source)
+		if prepareErr == nil {
+			if operation == "Apply" && (planReportRef == "" || planReportDigest == "") {
+				prepareErr = fmt.Errorf("recovery Apply requires the immutable approved Plan report")
+			} else {
+				recovery, prepareErr = configureRecovery(ctx, store, &request, &source, backendConfigDigest, stateBucket, artifacts.Ref{Key: planReportRef, Digest: planReportDigest})
+			}
 		}
 	}
 	inputContent, _ := json.Marshal(inputs)
@@ -208,14 +226,16 @@ func main() {
 		}
 		if err != nil {
 			terminal.Error = err.Error()
+			terminal.ExecutionOutcome = string(terraform.PlanFailed)
 		}
 		terminal.MutationClassification = "NoMutation"
+		terminal.Recovery = recovery
 		if err == nil && store != nil {
 			if uploadErr := uploadPlanArtifacts(ctx, store, artifactPrefix, request, sourceRoot, result, &terminal); uploadErr != nil {
 				terminal.ArtifactsReady = false
 				terminal.Error = uploadErr.Error()
 			}
-			if result.Outcome == terraform.PlanNoChange && terminal.ArtifactsReady {
+			if result.Outcome == terraform.PlanNoChange && terminal.ArtifactsReady && recovery == nil {
 				terminal.EffectivePlanInputDigest = effectiveInputDigest(request, expectedVersion, terminal.SourceBundleDigest, terminal.BackendConfigDigest, terminal.PlanDigest)
 				if uploadErr := uploadTargetDiscovery(ctx, store, artifactPrefix, request, discoveryEvidence{SourceClosureDigest: terminal.SourceBundleDigest, BackendSnapshotDigest: terminal.BackendConfigDigest, EffectivePlanInputDigest: terminal.EffectivePlanInputDigest}); uploadErr != nil {
 					terminal.ArtifactsReady = false
@@ -269,16 +289,21 @@ func main() {
 			BackendConfigDigest:    backendConfigDigest,
 		}
 		if err != nil {
-			terminal.MutationMayHaveOccurred = true
-			terminal.MutationClassification = "FailedPostMutationPossible"
-			if errors.Is(err, context.DeadlineExceeded) {
+			terminal.MutationMayHaveOccurred = result.Invoked
+			terminal.MutationClassification = "FailedPreMutation"
+			if result.Invoked {
+				terminal.MutationClassification = "FailedPostMutationPossible"
+			}
+			if result.Invoked && errors.Is(err, context.DeadlineExceeded) {
 				terminal.MutationClassification = "Indeterminate"
 			}
 		}
 		if result.Succeeded && store != nil {
 			terminal.EffectivePlanInputDigest = effectiveInputDigest(request, expectedVersion, sourceBundleDigest, backendConfigDigest, planDigest)
 			var discoveryErr error
-			if request.Destroy && targetDiscoveryRef != "" {
+			if recovery != nil {
+				terminal.Recovery, discoveryErr = verifyRecoveryDestroyed(ctx, executor, request, store, recovery)
+			} else if request.Destroy && targetDiscoveryRef != "" {
 				discoveryErr = retainTargetDiscovery(ctx, store, targetDiscoveryRef, targetDiscoveryDigest)
 				if discoveryErr == nil {
 					terminal.TargetDiscoveryRef = targetDiscoveryRef
@@ -294,6 +319,7 @@ func main() {
 				}
 			}
 			if discoveryErr != nil {
+				terminal.MutationMayHaveOccurred = true
 				terminal.ArtifactsReady = false
 				terminal.Error = discoveryErr.Error()
 			}
@@ -388,6 +414,7 @@ func uploadPlanArtifacts(ctx context.Context, store *artifacts.Store, prefix str
 	if err != nil {
 		return err
 	}
+	report.Recovery = terminal.Recovery
 	reportContent, err := json.Marshal(report)
 	if err != nil {
 		return fmt.Errorf("marshal plan report: %w", err)
@@ -525,7 +552,7 @@ func sanitizeTargetDiscovery(content []byte) ([]byte, error) {
 }
 
 type planReport struct {
-	PlanDigest      string         `json:"planDigest"`
+	terraform.RecoveryPlanReport
 	Outcome         string         `json:"outcome"`
 	HasChanges      bool           `json:"hasChanges"`
 	ResourceActions map[string]int `json:"resourceActions,omitempty"`
@@ -557,7 +584,7 @@ func buildPlanReport(ctx context.Context, request terraform.Request, result terr
 			actions[action]++
 		}
 	}
-	report := planReport{PlanDigest: planDigest, Outcome: string(result.Outcome), HasChanges: result.HasChanges, ResourceActions: actions, GeneratedAt: time.Now().UTC()}
+	report := planReport{RecoveryPlanReport: terraform.RecoveryPlanReport{PlanDigest: planDigest, State: result.State, RecoverableBuckets: terraform.RecoverableBuckets([]byte(command.Stdout))}, Outcome: string(result.Outcome), HasChanges: result.HasChanges, ResourceActions: actions, GeneratedAt: time.Now().UTC()}
 	var visualization []byte
 	if view, viewErr := planview.Parse([]byte(command.Stdout), runUID, planDigest); viewErr == nil {
 		visualization, _ = json.Marshal(view)

@@ -580,6 +580,8 @@ spec:
               observedGeneration:
                 format: int64
                 type: integer
+              removalSpecDigest:
+                type: string
               targetDiscoveryDigest:
                 type: string
               targetDiscoveryRef:

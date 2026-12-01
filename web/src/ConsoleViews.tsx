@@ -670,8 +670,7 @@ export function Detail({
   const approvalReady =
     !!latestPlan &&
     latestPlan.state === 'Ready' &&
-    latestPlan.outcome === 'ChangesPresent' &&
-    latestPlan.hasChanges &&
+    ((latestPlan.outcome === 'ChangesPresent' && latestPlan.hasChanges) || (latestPlan.outcome === 'NoChange' && !!latestPlan.recoveryOf)) &&
     latestPlan.artifactsReady &&
     latestPlan.evidenceCaptured &&
     !latestPlan.approval
@@ -1037,6 +1036,7 @@ function RunRow({ run, expanded, onClick }: { run: TerraformRun; expanded: boole
           <strong>
             {t(run.operation)}
             {run.planMode === 'Destroy' && <span className="tag">{t('Destroy')}</span>}
+            {run.recoveryOf && <span className="tag" title={run.recoveryOf}>{t('Recovery')}</span>}
           </strong>
           <code>{run.name}</code>
           <span>

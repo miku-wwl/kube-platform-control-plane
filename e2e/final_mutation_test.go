@@ -24,6 +24,7 @@ import (
 // finalizers, not just a standalone test Stack, must retain uncertain execution.
 func (h *finalSafetyHarness) mutationEnvironment(t *testing.T, name string, partial bool) (*platform.InfraStack, *platform.PlatformEnvironment) {
 	t.Helper()
+	requireGuardedTestBoundary(t)
 	var base platform.EnvironmentClass
 	if err := h.kube.Get(h.ctx, client.ObjectKey{Name: h.namespace}, &base); err != nil {
 		t.Fatal(err)
@@ -38,6 +39,9 @@ func (h *finalSafetyHarness) mutationEnvironment(t *testing.T, name string, part
 			t.Fatal("pinned partial fixture required")
 		}
 		class.Spec.Source.Revision = h.cfg.FinalSafetyPartialRevision
+		if h.cfg.FinalSafetyPartialPath != "" {
+			class.Spec.Source.Path = h.cfg.FinalSafetyPartialPath
+		}
 	}
 	if err := h.kube.Create(h.ctx, class); err != nil {
 		t.Fatal(err)
@@ -206,13 +210,17 @@ func (h *finalSafetyHarness) noRepeatedApply(t *testing.T, stack *platform.Infra
 
 func (h *finalSafetyHarness) restartObserved(t *testing.T, phase string) {
 	t.Helper()
+	if h.restart != nil {
+		h.restart(phase)
+		return
+	}
 	leases := h.managementKube(t).CoordinationV1().Leases(h.namespace)
 	before, err := leases.Get(h.ctx, "platform-control-plane.platform.example.io", metav1.GetOptions{})
 	if err != nil || before.Spec.HolderIdentity == nil {
 		t.Fatal("owned controller leader missing: ", err)
 	}
-	h.stop()
-	h.start()
+	h.stop(t)
+	h.start(t)
 	h.await(t, "new owned controller has the same Lease UID", func() (bool, error) {
 		after, err := leases.Get(h.ctx, before.Name, metav1.GetOptions{})
 		if err != nil {
@@ -278,11 +286,16 @@ func (h *finalSafetyHarness) partialDestroy(t *testing.T) {
 func (h *finalSafetyHarness) missingDestroy(t *testing.T) {
 	stack, environment := h.mutationEnvironment(t, "f-terminal", false)
 	h.appliedReady(t, stack, environment, false)
-	before := h.cloudState(t, stack, false)
 	if err := h.kube.Delete(h.ctx, environment, client.Preconditions{UID: &environment.UID}); err != nil {
 		t.Fatal(err)
 	}
 	plan := h.savedPlan(t, stack, "Destroy")
+	h.missingDestroyTerminal(t, stack, environment, plan)
+}
+
+func (h *finalSafetyHarness) missingDestroyTerminal(t *testing.T, stack *platform.InfraStack, environment *platform.PlatformEnvironment, plan platform.TerraformRun) {
+	t.Helper()
+	before := h.cloudState(t, stack, false)
 	apply, job := h.activeApply(t, stack, plan)
 	key := path.Join("runs", string(apply.UID), "terminal-result.json")
 	h.setFault(t, []map[string]any{{"method": "PUT", "path": "^" + regexp.QuoteMeta("/"+h.namespace+"/"+key) + "$", "action": "status", "status": 403}})
@@ -356,23 +369,4 @@ func (h *finalSafetyHarness) partialApply(t *testing.T) {
 	h.noRepeatedApply(t, stack, apply, job)
 	h.retainFinalizers(t, stack, environment, "e05-partial-apply")
 	recordGateEvidence(t, h.namespace, "e05-partial-apply-result", map[string]any{"plan": plan, "apply": apply, "jobUID": job.UID, "terminal": terminal, "cloudBefore": before, "cloudAfter": after, "applyCount": 1})
-}
-
-func (h *finalSafetyHarness) recoveryBlocked(t *testing.T) {
-	if len(h.environments) == 0 {
-		t.Skip("no mutation-fault environments in this explicit lane")
-	}
-	var retained []any
-	for name, environment := range h.environments {
-		var stack platform.InfraStack
-		if err := h.kube.Get(h.ctx, client.ObjectKey{Namespace: h.namespace, Name: name}, &stack); err != nil {
-			t.Fatal(err)
-		}
-		if err := h.kube.Get(h.ctx, client.ObjectKeyFromObject(environment), environment); err != nil {
-			t.Fatal(err)
-		}
-		retained = append(retained, map[string]any{"stack": stack, "environment": environment, "normalDeleteAttempted": true})
-	}
-	recordGateEvidence(t, h.namespace, "f04-recovery-blocked", map[string]any{"status": "BLOCKED", "reason": "Controller deliberately requires supported fresh observation/recovery for post-mutation uncertainty; no approved force-release mechanism is invoked", "retained": retained, "manualFinalizerPatch": false, "forcedDelete": false})
-	t.Skip("F04 normal recovery BLOCKED; uncertain resources and exact identities retained for supported operator recovery")
 }

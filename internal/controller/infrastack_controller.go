@@ -36,6 +36,7 @@ const (
 // +kubebuilder:rbac:groups=platform.example.io,resources=changeapprovals,verbs=get;list;watch
 type InfraStackReconciler struct {
 	client.Client
+	APIReader        client.Reader
 	Scheme           *runtime.Scheme
 	ArtifactEndpoint string
 	ArtifactRegion   string
@@ -72,6 +73,22 @@ func (r *InfraStackReconciler) Reconcile(ctx context.Context, req ctrl.Request) 
 		}
 		return r.reconcileDestroy(ctx, &object)
 	}
+	applies, err := stackApplies(ctx, r.readAPI(), &object)
+	if err != nil {
+		return ctrl.Result{}, err
+	}
+	uncertain, _, err := recoveryFrontier(applies)
+	if err != nil {
+		return r.recoveryCondition(ctx, &object, "RecoveryRequired", err.Error())
+	}
+	if uncertain != nil {
+		return r.reconcileRecovery(ctx, &object, uncertain, false)
+	}
+	for _, apply := range applies {
+		if applyActive(apply) {
+			return r.recoveryCondition(ctx, &object, "Applying", "Waiting for the admitted Terraform mutation to reach a terminal result.")
+		}
+	}
 	if object.Spec.MutationFence {
 		return r.setStackCondition(ctx, &object, lifecycleCondition(object.Generation, metav1.ConditionFalse, "MutationFence", "Infrastructure mutation is closed by the durable deletion fence."), false)
 	}
@@ -87,46 +104,69 @@ func (r *InfraStackReconciler) reconcilePresent(ctx context.Context, object *pla
 }
 
 func (r *InfraStackReconciler) reconcileDestroy(ctx context.Context, object *platformv1alpha1.InfraStack) (ctrl.Result, error) {
-	if condition := findCondition(object.Status.Conditions, ConditionReady); condition != nil && condition.Status == metav1.ConditionTrue && condition.Reason == "InfrastructureRemoved" {
-		return r.setStackCondition(ctx, object, *condition, true)
+	condition := findCondition(object.Status.Conditions, ConditionReady)
+	if condition != nil && condition.Status == metav1.ConditionTrue && condition.Reason == "InfrastructureRemoved" {
+		// Kubernetes may advance metadata.generation when it assigns a deletion
+		// timestamp. Bind that transition to the same already-proven spec.
+		if condition.ObservedGeneration == object.Generation || (!object.DeletionTimestamp.IsZero() &&
+			object.Status.RemovalSpecDigest == digestIdentity(object.Spec)) {
+			condition.ObservedGeneration = object.Generation
+			return r.setStackCondition(ctx, object, *condition, true)
+		}
 	}
-	var runs platformv1alpha1.TerraformRunList
-	if err := r.List(ctx, &runs, client.InNamespace(object.Namespace)); err != nil {
+	applies, err := stackApplies(ctx, r.readAPI(), object)
+	if err != nil {
 		return ctrl.Result{}, err
 	}
-	for index := range runs.Items {
-		run := &runs.Items[index]
-		if run.Spec.StackRef.Name != object.Name || run.Spec.Operation != "Apply" {
-			continue
+	for _, apply := range applies {
+		if applyActive(apply) {
+			return r.recoveryCondition(ctx, object, "DeletionHeld", "Destroy is waiting for the admitted Apply to reach a terminal classification.")
 		}
-		if run.Status.ExecutionOutcome == "Indeterminate" || (run.Status.ExecutionOutcome == "Failed" && run.Status.MutationMayHaveOccurred) {
-			return r.setStackCondition(ctx, object, lifecycleCondition(object.Generation, metav1.ConditionUnknown, "RecoveryRequired", "An active Apply is indeterminate; destroy is blocked until fresh observation and Plan."), false)
+	}
+	uncertain, recovered, err := recoveryFrontier(applies)
+	if err != nil {
+		return r.recoveryCondition(ctx, object, "RecoveryRequired", err.Error())
+	}
+	if uncertain != nil {
+		return r.reconcileRecovery(ctx, object, uncertain, true)
+	}
+	if recovered != nil {
+		if recovered.Spec.InfraStackGeneration != object.Generation {
+			return r.recoveryCondition(ctx, object, "RecoveryRequired", "The InfraStack changed since the approved recovery execution.")
 		}
-		if run.Status.ExecutionOutcome != "Succeeded" && run.Status.ExecutionOutcome != "Failed" && run.Status.ExecutionOutcome != "Rejected" {
-			return r.setStackCondition(ctx, object, lifecycleCondition(object.Generation, metav1.ConditionFalse, "DeletionHeld", "Destroy is waiting for the active Apply to reach a terminal classification."), false)
+		store, err := artifacts.NewS3StoreWithKMS(r.ArtifactEndpoint, r.ArtifactRegion, r.ArtifactBucket, r.ArtifactKMSKeyID)
+		if err != nil {
+			return ctrl.Result{}, err
 		}
-		if run.Status.ExecutionOutcome == "Failed" && run.Status.MutationClassification != "FailedPreMutation" {
-			return r.setStackCondition(ctx, object, lifecycleCondition(object.Generation, metav1.ConditionUnknown, "RecoveryRequired", "A failed Apply may have changed infrastructure; refusing blind Destroy."), false)
+		if err := verifyRecoveredRun(ctx, store, recovered); err != nil {
+			return r.recoveryCondition(ctx, object, "RecoveryRequired", err.Error())
+		}
+		return r.setStackCondition(ctx, object, lifecycleCondition(object.Generation, metav1.ConditionTrue, "InfrastructureRemoved", "The approved recovery proved that the retained infrastructure is absent."), true)
+	}
+	if completed := latestConvergedApply(applies, object.Status.LastConverged); completed != nil {
+		closure, err := r.reconstructConvergence(ctx, object, completed)
+		if err != nil {
+			return r.recoveryCondition(ctx, object, "RecoveryRequired", err.Error())
+		}
+		status := object.Status
+		status.LastConverged = closure
+		status.ConvergenceEvidenceRef = completed.Status.TerminalResultRef
+		status.ConvergenceEvidenceDigest = completed.Status.TerminalResultDigest
+		if err := r.updateStackStatus(ctx, object, status); err != nil {
+			return ctrl.Result{}, err
 		}
 	}
 	var applied platformv1alpha1.TerraformRun
 	if object.Status.LastConverged == nil {
 		if object.Status.LastAppliedRunRef == nil || object.Status.LastAppliedRunRef.Name == "" {
-			for index := range runs.Items {
-				run := &runs.Items[index]
-				if run.Spec.StackRef.Name == object.Name && run.Spec.Operation == "Apply" {
-					if run.Status.ExecutionOutcome == "Rejected" && run.Status.JobRef == nil && !run.Status.MutationMayHaveOccurred {
-						continue // Admission rejected before a Job could be created.
-					}
-					return r.setStackCondition(ctx, object, lifecycleCondition(object.Generation, metav1.ConditionFalse, "RecoveryRequired", "Destroy requires evidence for an Apply that may have changed infrastructure."), false)
+			for _, run := range applies {
+				if run.Status.ExecutionOutcome == "Rejected" && run.Status.JobRef == nil && !run.Status.MutationMayHaveOccurred ||
+					run.Status.ExecutionOutcome == "Failed" && run.Status.MutationClassification == "FailedPreMutation" && !run.Status.MutationMayHaveOccurred {
+					continue
 				}
+				return r.recoveryCondition(ctx, object, "RecoveryRequired", "Destroy requires evidence for an Apply that may have changed infrastructure.")
 			}
-			if condition := findCondition(object.Status.Conditions, ConditionReady); condition == nil || condition.Reason != "InfrastructureRemoved" {
-				if _, err := r.setStackCondition(ctx, object, lifecycleCondition(object.Generation, metav1.ConditionTrue, "InfrastructureRemoved", "No successful Apply exists; Terraform infrastructure was never admitted."), true); err != nil {
-					return ctrl.Result{}, err
-				}
-			}
-			return ctrl.Result{}, nil
+			return r.setStackCondition(ctx, object, lifecycleCondition(object.Generation, metav1.ConditionTrue, "InfrastructureRemoved", "No successful Apply exists; Terraform infrastructure was never admitted."), true)
 		}
 		return r.setStackCondition(ctx, object, lifecycleCondition(object.Generation, metav1.ConditionFalse, "RecoveryRequired", "The last successful convergence closure is unavailable; refusing to guess a Destroy source."), false)
 	}
@@ -144,7 +184,7 @@ func (r *InfraStackReconciler) reconcileDestroy(ctx context.Context, object *pla
 	if err != nil || result.Requeue || result.RequeueAfter > 0 {
 		return result, err
 	}
-	condition := findCondition(object.Status.Conditions, ConditionReady)
+	condition = findCondition(object.Status.Conditions, ConditionReady)
 	if condition == nil || condition.Status != metav1.ConditionTrue || condition.Reason != "InfrastructureRemoved" {
 		return ctrl.Result{RequeueAfter: lifecycleRequeue}, nil
 	}
@@ -166,7 +206,7 @@ func (r *InfraStackReconciler) ensurePlanRun(ctx context.Context, stack *platfor
 	var candidate *platformv1alpha1.TerraformRun
 	for index := range runs.Items {
 		item := &runs.Items[index]
-		if item.Spec.StackRef.Name != stack.Name || item.Spec.Operation != "Plan" || item.Spec.PlanMode != planMode || item.Spec.InfraStackGeneration != stack.Generation {
+		if item.Spec.StackRef.Name != stack.Name || item.Spec.Operation != "Plan" || item.Spec.Recovery != nil || item.Spec.PlanMode != planMode || item.Spec.InfraStackGeneration != stack.Generation {
 			continue
 		}
 		if hasForeignController(item, stack, "InfraStack") {
@@ -176,7 +216,7 @@ func (r *InfraStackReconciler) ensurePlanRun(ctx context.Context, stack *platfor
 			candidate = item
 		}
 	}
-	if candidate != nil && !planAttemptStale(candidate) {
+	if candidate != nil && (!planAttemptStale(candidate) || planRetryDeferred(candidate)) {
 		if stack.UID != "" && !ownedBy(candidate, stack, "InfraStack") {
 			if err := ctrl.SetControllerReference(stack, candidate, r.Scheme); err != nil {
 				return nil, err
@@ -244,6 +284,15 @@ func planAttemptStale(run *platformv1alpha1.TerraformRun) bool {
 	return run.Status.PlanExpiresAt != nil && !time.Now().Before(run.Status.PlanExpiresAt.Time)
 }
 
+func planRetryDeferred(run *platformv1alpha1.TerraformRun) bool {
+	switch run.Status.ExecutionOutcome {
+	case "Rejected", "Failed", "Indeterminate":
+		condition := findCondition(run.Status.Conditions, ConditionReady)
+		return condition != nil && time.Since(condition.LastTransitionTime.Time) < 10*time.Second
+	}
+	return false
+}
+
 func planAttemptName(stackName string, generation int64, destroy bool) string {
 	suffix := "plan"
 	if destroy {
@@ -264,7 +313,11 @@ func (r *InfraStackReconciler) reconcilePlanResult(ctx context.Context, stack *p
 	status.LatestPlanRunRef = &corev1.LocalObjectReference{Name: plan.Name}
 
 	condition := lifecycleCondition(stack.Generation, metav1.ConditionFalse, "PlanPending", "Terraform PlanRun is pending.")
-	switch plan.Status.ExecutionOutcome {
+	outcome := plan.Status.ExecutionOutcome
+	if plan.Spec.Recovery != nil && plan.RequiresApproval() {
+		outcome = "ChangesPresent"
+	}
+	switch outcome {
 	case "NoChange":
 		if destroy {
 			if !runEvidenceReady(plan) {
@@ -356,6 +409,9 @@ func (r *InfraStackReconciler) reconcilePlanResult(ctx context.Context, stack *p
 		}
 	}
 
+	if condition.Status == metav1.ConditionTrue && condition.Reason == "InfrastructureRemoved" {
+		status.RemovalSpecDigest = digestIdentity(stack.Spec)
+	}
 	status.Conditions = []metav1.Condition{stableCondition(findCondition(stack.Status.Conditions, ConditionReady), stack.Generation, condition.Status, condition.Reason, condition.Message)}
 	if err := r.updateStackStatus(ctx, stack, status); err != nil {
 		return ctrl.Result{}, err
@@ -431,11 +487,14 @@ func validateApplyAdmission(stack *platformv1alpha1.InfraStack, plan *platformv1
 	if stack.Spec.MutationFence && plan.Spec.PlanMode != "Destroy" {
 		return fmt.Errorf("mutation fence is set")
 	}
-	if plan.Spec.Operation != "Plan" || plan.Status.ExecutionOutcome != "ChangesPresent" || !planEvidenceReady(plan) {
-		return fmt.Errorf("only a verified ChangesPresent Plan can authorize Apply")
+	if !plan.RequiresApproval() || !planEvidenceReady(plan) {
+		return fmt.Errorf("only a verified approval-eligible Plan can authorize Apply")
 	}
 	if approval.Spec.PlanRunRef.Name != plan.Name || plan.Namespace != stack.Namespace || approval.Namespace != plan.Namespace || plan.Spec.StackRef.Name != stack.Name || plan.Spec.InfraStackGeneration != stack.Generation {
 		return fmt.Errorf("Plan/approval stack, namespace or generation mismatch")
+	}
+	if plan.Spec.Recovery != nil && (plan.Spec.PlanMode != "Destroy" || !stack.Spec.MutationFence || stack.Annotations[recoveryAnnotation] != plan.Spec.Recovery.Request) {
+		return fmt.Errorf("recovery request or deletion fence changed since Plan")
 	}
 	if plan.Spec.PlanMode != "Destroy" && plan.Spec.ExecutionContextDigest != planContextDigest(stack.Spec, plan.Spec.ExecutionProfile) {
 		return fmt.Errorf("source, inputs, target or execution identity changed since Plan")
@@ -556,11 +615,14 @@ func (r *InfraStackReconciler) updateStackStatus(ctx context.Context, object *pl
 func (r *InfraStackReconciler) setStackCondition(ctx context.Context, object *platformv1alpha1.InfraStack, condition metav1.Condition, removeFinalizer bool) (ctrl.Result, error) {
 	status := object.Status
 	status.ObservedGeneration = object.Generation
+	if condition.Status == metav1.ConditionTrue && condition.Reason == "InfrastructureRemoved" {
+		status.RemovalSpecDigest = digestIdentity(object.Spec)
+	}
 	status.Conditions = []metav1.Condition{stableCondition(findCondition(object.Status.Conditions, ConditionReady), object.Generation, condition.Status, condition.Reason, condition.Message)}
 	if err := r.updateStackStatus(ctx, object, status); err != nil {
 		return ctrl.Result{}, err
 	}
-	if removeFinalizer && condition.Status == metav1.ConditionTrue && containsString(object.Finalizers, infraStackFinalizer) {
+	if removeFinalizer && !object.DeletionTimestamp.IsZero() && condition.Status == metav1.ConditionTrue && containsString(object.Finalizers, infraStackFinalizer) {
 		status.CleanupEvidenceRef = fmt.Sprintf("cleanup/infrastack/%s/%d", object.Name, object.Generation)
 		status.CleanupEvidenceDigest = digestIdentity(struct {
 			Name       string
@@ -813,6 +875,7 @@ func buildApplyRun(stack *platformv1alpha1.InfraStack, plan *platformv1alpha1.Te
 			StackRef:                              corev1.LocalObjectReference{Name: stack.Name},
 			InfraStackGeneration:                  stack.Generation,
 			Operation:                             "Apply",
+			Recovery:                              plan.Spec.Recovery.DeepCopy(),
 			PlanMode:                              plan.Spec.PlanMode,
 			Source:                                platformv1alpha1.PlanRunSourceSpec{Type: terraformexec.SourceRetainedBundle, Path: plan.Spec.Source.Path, Ref: sourceRef, Digest: sourceDigest},
 			ResolvedBackendConfigRef:              plan.Spec.ResolvedBackendConfigRef,

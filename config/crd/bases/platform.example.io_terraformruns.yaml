@@ -206,6 +206,27 @@ spec:
                 type: string
               planRunUID:
                 type: string
+              recovery:
+                description: RecoverySource binds the new observation to an unsettled
+                  execution and its retained Plan report.
+                properties:
+                  jobUID:
+                    type: string
+                  planUID:
+                    type: string
+                  reportDigest:
+                    type: string
+                  request:
+                    type: string
+                  runUID:
+                    type: string
+                required:
+                - jobUID
+                - planUID
+                - reportDigest
+                - request
+                - runUID
+                type: object
               resolvedBackendConfigRef:
                 type: string
               runnerImageDigest:
@@ -450,6 +471,8 @@ spec:
                 type: string
               planReportRef:
                 type: string
+              recoveryVerified:
+                type: boolean
               resolvedBackendConfigDigest:
                 type: string
               resolvedBackendConfigRef:

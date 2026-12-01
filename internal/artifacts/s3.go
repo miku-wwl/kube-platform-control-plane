@@ -56,6 +56,19 @@ func NewS3StoreWithKMS(endpoint, region, bucket, kmsKeyID string) (*Store, error
 	return &Store{client: client, bucket: bucket, kmsKeyID: kmsKeyID}, nil
 }
 
+// BucketExists performs a read-only existence check through the same explicit
+// emulator endpoint and credentials as the artifact store.
+func (s *Store) BucketExists(ctx context.Context, name string) (bool, error) {
+	if name == s.bucket {
+		return false, fmt.Errorf("the artifact bucket is outside the recovery scope")
+	}
+	_, err := s.client.HeadBucket(ctx, &s3.HeadBucketInput{Bucket: aws.String(name)})
+	if IsNotFound(err) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
 func (s *Store) PutImmutable(ctx context.Context, key string, content []byte) (Ref, error) {
 	if err := validateKey(key); err != nil {
 		return Ref{}, err

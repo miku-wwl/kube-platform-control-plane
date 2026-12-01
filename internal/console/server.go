@@ -354,8 +354,8 @@ func (s *Server) approvePlan(w http.ResponseWriter, r *http.Request) {
 		s.writeObjectError(w, err, "TerraformRun")
 		return
 	}
-	if run.Spec.Operation != "Plan" || run.Status.ExecutionOutcome != "ChangesPresent" || !run.Status.HasChanges || !run.Status.ArtifactsReady || !run.Status.EvidenceCaptured || !meta.IsStatusConditionTrue(run.Status.Conditions, "Ready") {
-		writeError(w, http.StatusConflict, "PlanNotApprovable", "only a completed, successful Plan with changes and durable evidence can be approved")
+	if !run.RequiresApproval() || !run.Status.ArtifactsReady || !run.Status.EvidenceCaptured || !meta.IsStatusConditionTrue(run.Status.Conditions, "Ready") {
+		writeError(w, http.StatusConflict, "PlanNotApprovable", "only a completed approval-eligible Plan with durable evidence can be approved")
 		return
 	}
 	if run.Status.PlanExpiresAt == nil || !time.Now().Before(run.Status.PlanExpiresAt.Time) {
@@ -381,6 +381,10 @@ func (s *Server) approvePlan(w http.ResponseWriter, r *http.Request) {
 	}
 	if run.Spec.InfrastructureExecutionRoleARN != stack.Spec.InfrastructureExecutionIdentity.RoleARN || run.Spec.RunnerServiceAccountName != stack.Spec.RunnerServiceAccountName || run.Spec.RunnerManagementRoleARN != stack.Spec.RunnerManagementRoleARN || run.Spec.RunnerServiceAccountIdentityDigest != stack.Spec.RunnerServiceAccountIdentityDigest {
 		writeError(w, http.StatusConflict, "ExecutionIdentityMismatch", "the PlanRun execution identity does not match the current InfraStack")
+		return
+	}
+	if run.Spec.Recovery != nil && stack.Annotations["platform.example.io/recovery-request"] != run.Spec.Recovery.Request {
+		writeError(w, http.StatusConflict, "PlanNotCurrent", "the recovery observation request changed")
 		return
 	}
 	if stack.Spec.MutationFence && run.Spec.PlanMode != "Destroy" {

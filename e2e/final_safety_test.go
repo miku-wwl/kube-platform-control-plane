@@ -31,23 +31,25 @@ import (
 // storage and fixed runner/source. Each attack gets a separately owned stack;
 // none changes a shared cluster setting or removes a business finalizer.
 type finalSafetyHarness struct {
-	environments  map[string]*platform.PlatformEnvironment
-	ctx           context.Context
-	kube          client.Client
-	storage       *s3.Client
-	store         *artifacts.Store
-	cfg           configuration
-	namespace     string
-	template      platform.InfraStack
-	stop, start   func()
-	clean         bool
-	remaining     map[string]bool
-	controllerLog string
-	logs          kubernetes.Interface
+	environments       map[string]*platform.PlatformEnvironment
+	ctx                context.Context
+	kube               client.Client
+	storage            *s3.Client
+	store              *artifacts.Store
+	cfg                configuration
+	namespace          string
+	template           platform.InfraStack
+	stop, start        func(*testing.T)
+	restart            func(string)
+	clean              bool
+	remaining          map[string]bool
+	controllerLog      string
+	logs               kubernetes.Interface
+	observeContextPlan func(*testing.T)
 }
 
-func runFinalSafety(t *testing.T, ctx context.Context, kube client.Client, storage *s3.Client, store *artifacts.Store, cfg configuration, namespace string, template platform.InfraStack, controllerLog string, stop, start func()) bool {
-	h := &finalSafetyHarness{ctx: ctx, kube: kube, storage: storage, store: store, cfg: cfg, namespace: namespace, template: template, controllerLog: controllerLog, stop: stop, start: start, clean: true, remaining: map[string]bool{}}
+func runFinalSafety(t *testing.T, ctx context.Context, kube client.Client, storage *s3.Client, store *artifacts.Store, cfg configuration, namespace string, template platform.InfraStack, controllerLog string, stop, start func(*testing.T), restart func(string)) bool {
+	h := &finalSafetyHarness{ctx: ctx, kube: kube, storage: storage, store: store, cfg: cfg, namespace: namespace, template: template, controllerLog: controllerLog, stop: stop, start: start, restart: restart, clean: true, remaining: map[string]bool{}}
 	selected := os.Getenv("KPCP_FINAL_GATE")
 	if selected != "" && selected != "A" && selected != "B" && selected != "E" && selected != "F" && selected != "EF" {
 		t.Fatal("KPCP_FINAL_GATE must be A, B, E, F, EF or empty for all")
@@ -59,11 +61,19 @@ func runFinalSafety(t *testing.T, ctx context.Context, kube client.Client, stora
 	h.group(t, selected, "E", "E_WrongAccount", h.wrongAccount)
 	h.group(t, selected, "E", "E_GitOutage", h.gitOutage)
 	h.group(t, selected, "E", "E_ForeignJob", h.foreignJob)
-	h.group(t, selected, "F", "F01_PartialDestroyApply", h.partialDestroy)
-	h.group(t, selected, "F", "F02_F03_MissingDestroyTerminal", h.missingDestroy)
-	h.group(t, selected, "E", "E04_AmbiguousApply", h.ambiguousApply)
-	h.group(t, selected, "E", "E05_PartialApply", h.partialApply)
-	h.group(t, selected, "F", "F04_RecoveryAndCleanup", h.recoveryBlocked)
+	if os.Getenv("KPCP_ACCEPTED_RECOVERY") == "1" {
+		t.Log("Recovery cases are covered by the admitted separate run with identical Controller and Runner manifests")
+	} else {
+		h.group(t, selected, "F", "F01_PartialDestroyApply", h.partialDestroy)
+		h.group(t, selected, "F", "F02_F03_MissingDestroyTerminal", h.missingDestroy)
+		h.group(t, selected, "E", "E04_AmbiguousApply", h.ambiguousApply)
+		h.group(t, selected, "E", "E05_PartialApply", h.partialApply)
+		h.group(t, selected, "F", "F04_RecoveryAndCleanup", h.recoverEnvironments)
+	}
+	h.group(t, selected, "F", "F_ApplySucceededBeforeConvergence", h.deleteBeforeConvergence)
+	if selected == "" {
+		h.group(t, selected, "F", "InfrastructureUpdate", h.updateInfrastructure)
+	}
 	if len(h.remaining) > 0 {
 		recordGateEvidence(t, namespace, "final-safety-retained", h.remaining)
 	}
@@ -112,13 +122,19 @@ func (h *finalSafetyHarness) putTampered(t *testing.T, key string, body []byte) 
 func (h *finalSafetyHarness) terminalIdentity(t *testing.T) {
 	for _, field := range []string{"run-uid", "job-uid", "operation", "plan-uid", "plan-digest"} {
 		t.Run(field, func(t *testing.T) {
-			stack := h.createStack(t, "b-terminal-"+field, nil)
+			requireGuardedTestBoundary(t)
+			name := "b-terminal-" + field
+			expression := fmt.Sprintf("object.metadata.namespace != %q || object.spec.stackRef.name != %q || "+
+				"!has(object.status) || !has(object.status.terminalResultDigest)", h.namespace, name)
+			policyUID, bindingUID, release := h.holdStatus(t, "hold-"+name, "terraformruns/status", expression,
+				"QA gate is holding consumption of this fixture's terminal evidence.")
+			stack := h.createStack(t, name, nil)
 			run, job := h.activePlan(t, stack)
-			h.stop()
+			h.stop(t)
 			paused := true
 			defer func() {
 				if paused {
-					h.start()
+					h.start(t)
 				}
 			}()
 			h.await(t, "genuine runner terminal upload", func() (bool, error) {
@@ -130,6 +146,12 @@ func (h *finalSafetyHarness) terminalIdentity(t *testing.T) {
 				}
 				return job.Status.Succeeded == 1, nil
 			})
+			if err := h.kube.Get(h.ctx, client.ObjectKeyFromObject(&run), &run); err != nil {
+				t.Fatal(err)
+			}
+			if run.Status.EvidenceCaptured || run.Status.TerminalResultDigest != "" {
+				t.Fatal("the genuine terminal was already consumed before the Controller stopped")
+			}
 			terminalKey := path.Join("runs", string(run.UID), "terminal-result.json")
 			originalRef, original, err := h.store.GetVerifiedByKey(h.ctx, terminalKey)
 			if err != nil {
@@ -159,7 +181,10 @@ func (h *finalSafetyHarness) terminalIdentity(t *testing.T) {
 			}
 			forged, _ := json.Marshal(terminal)
 			forgedDigest := h.putTampered(t, terminalKey, forged)
-			h.start()
+			if err := release(); err != nil {
+				t.Fatal(err)
+			}
+			h.start(t)
 			paused = false
 			h.await(t, "controller classifies semantic terminal forgery", func() (bool, error) {
 				if err := h.kube.Get(h.ctx, client.ObjectKeyFromObject(&run), &run); err != nil {
@@ -171,7 +196,7 @@ func (h *finalSafetyHarness) terminalIdentity(t *testing.T) {
 				}
 				return false, nil
 			})
-			recordGateEvidence(t, h.namespace, "b-terminal-"+field+"-result", map[string]any{"run": run, "job": job, "originalTerminalRef": originalRef, "forgedTerminalDigest": forgedDigest, "forgedTerminal": terminal, "contentHashVerified": true})
+			recordGateEvidence(t, h.namespace, "b-terminal-"+field+"-result", map[string]any{"run": run, "job": job, "originalTerminalRef": originalRef, "forgedTerminalDigest": forgedDigest, "admissionPolicyUID": policyUID, "admissionBindingUID": bindingUID, "forgedTerminal": terminal, "contentHashVerified": true})
 			if run.Status.ExecutionOutcome == "ChangesPresent" || run.Status.EvidenceCaptured && run.Status.ArtifactsReady {
 				t.Errorf("digest-correct terminal with wrong %s was accepted", field)
 			}
@@ -301,6 +326,7 @@ func (h *finalSafetyHarness) snapshotDrift(t *testing.T) {
 }
 
 func (h *finalSafetyHarness) group(t *testing.T, selected, gate, name string, run func(*testing.T)) {
+	requireGuardedTestBoundary(t)
 	t.Run(name, func(t *testing.T) {
 		if selected != "" && selected != gate && !(selected == "EF" && (gate == "E" || gate == "F")) {
 			t.Skip("explicit KPCP_FINAL_GATE selection")
@@ -333,6 +359,7 @@ func (h *finalSafetyHarness) await(t *testing.T, description string, check func(
 
 func (h *finalSafetyHarness) createStack(t *testing.T, name string, configure func(*platform.InfraStack)) *platform.InfraStack {
 	t.Helper()
+	requireGuardedTestBoundary(t)
 	stack := h.template.DeepCopy()
 	stack.ObjectMeta = metav1.ObjectMeta{Name: name, Namespace: h.namespace, Labels: map[string]string{"platform.example.io/e2e": h.namespace}}
 	stack.Status = platform.InfraStackStatus{}
@@ -391,6 +418,7 @@ func (h *finalSafetyHarness) savedPlan(t *testing.T, stack *platform.InfraStack,
 
 func (h *finalSafetyHarness) approve(t *testing.T, plan platform.TerraformRun, name string) *platform.ChangeApproval {
 	t.Helper()
+	requireGuardedTestBoundary(t)
 	approval := &platform.ChangeApproval{ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: h.namespace}, Spec: platform.ChangeApprovalSpec{PlanRunRef: corev1.LocalObjectReference{Name: plan.Name}, PlanRunUID: string(plan.UID), PlanDigest: plan.Status.PlanDigest, ExecutionContextDigest: plan.Spec.ExecutionContextDigest, EffectivePlanInputDigest: plan.Status.EffectivePlanInputDigest, PlanReportRef: plan.Status.PlanReportRef, PlanReportDigest: plan.Status.PlanReportDigest}}
 	if err := h.kube.Create(h.ctx, approval); err != nil {
 		t.Fatal(err)
@@ -546,6 +574,9 @@ func (h *finalSafetyHarness) contextDrift(t *testing.T) {
 			time.Sleep(2 * time.Second)
 			h.noApply(t, stack, "old-approval-blocked")
 			recordGateEvidence(t, h.namespace, "a-"+field+"-context", map[string]any{"before": before, "after": stack, "savedPlan": plan, "oldApproval": approval, "immutableAdmissionRejection": admissionRejection})
+			if h.observeContextPlan != nil {
+				h.observeContextPlan(t)
+			}
 			h.removeUnapplied(t, stack)
 		})
 	}

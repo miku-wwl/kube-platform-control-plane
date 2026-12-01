@@ -67,7 +67,7 @@ Batch：`kpcp-final-20261102-1815`；driver `8760807`，clean Controller `4f014c
 - [saved Plan 与 rejected Apply UID/condition](../evidence/final-gates-20261102/e2e-host-current.receipts.public.json)
 - [集成命令与 exit code](../evidence/final-gates-20261102/clean-build.public.json)
 - [真实 MiniStack integration 原始测试输出](../evidence/final-gates-20261102/ministack-integration.selected.log)
-- [真实 MiniStack integration](../../../../internal/artifacts/ministack_test.go)、[terminal 身份单测](../../../../internal/controller/execution_test.go)
+- [真实 MiniStack integration](https://github.com/miku-wwl/kube-platform-control-plane/blob/71ce17e9d4b29e4d1679ab3a965a29cac7f862f8/internal/artifacts/ministack_test.go)、[terminal 身份单测](../../../../internal/controller/execution_test.go)
 
 ## 8. Failure / Recovery Behavior
 

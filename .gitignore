@@ -19,3 +19,19 @@ coverage.html
 /web/node_modules/
 /web/dist/
 /web/*.tsbuildinfo
+
+# Private acceptance inputs and machine-local outputs
+.env
+.env.*
+!.env.example
+*.private.yaml
+*.private.yml
+*.private.json
+*.kubeconfig
+*.pem
+*.key
+*.vhdx
+*.oci.tar
+*.oci.tar.gz
+/scripts/guarded-e2e/infrastructure/host-profile.local.json
+/scripts/guarded-e2e/infrastructure/guard/
