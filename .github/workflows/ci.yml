@@ -19,13 +19,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           cache: true
-      - name: Unit and default opt-in test suite
+      - name: Offline tests
         run: go test ./... -count=1
       - name: Race detector
         run: go test -race ./...
@@ -81,8 +79,6 @@ jobs:
           fetch-depth: 0
       - name: Validate local Markdown links
         run: python3 scripts/check_markdown_links.py
-      - name: Check acceptance summary against the pinned release tag
-        run: python3 scripts/verify_release_evidence.py
       - name: Check committed whitespace
         env:
           EVENT_NAME: ${{ github.event_name }}

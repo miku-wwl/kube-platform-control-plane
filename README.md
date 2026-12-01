@@ -1,17 +1,14 @@
 # Kube Platform Control Plane
 
-KPCP runs approved Terraform changes from Kubernetes. A Controller binds an
-operator's decision to an immutable plan. A short-lived Runner executes that
-plan with the approved source, inputs, credentials, backend, and target. If a
-mutation's result is uncertain, KPCP keeps the environment fenced until it can
-reconcile state and observable cloud effects.
+KPCP runs approved Terraform changes from Kubernetes. A Go Controller binds
+an operator's decision to a saved Plan, its inputs and its execution identity.
+A short-lived Runner executes that Plan. If the result is uncertain, the
+Controller keeps the environment fenced while an operator reviews fresh state
+and cloud observations.
 
-The Go control plane and React/TypeScript console run against supplied
-Kubernetes APIs. The accepted lab uses Docker Desktop, Kind, and externally
-managed LocalStack. The stateful lane composes Halter Valkey with OpenEBS
-Rawfile CSI.
-
-## How it works
+A PlatformEnvironment can also compose Halter Valkey on a separate enrolled
+Kubernetes API. The React and TypeScript console provides intent, approval and
+evidence views.
 
 ```mermaid
 flowchart LR
@@ -21,32 +18,27 @@ flowchart LR
     Evidence --> Approval[ChangeApproval]
     Approval --> Apply[Saved-plan Apply Runner Job]
     Apply --> Runtime[ResourceSet on enrolled target]
-    Runtime --> Halter[Halter Valkey and CSI]
+    Runtime --> Halter[Halter Valkey]
     Apply -->|Uncertain outcome| Recovery[Observe and plan recovery]
     Recovery --> Approval
 ```
 
-- **Exact approval and immutable evidence.** A ChangeApproval binds the Plan
-  Run UID, artifact digests, and execution context. Job UIDs and durable
-  terminal records let a replacement Controller reconstruct what ran.
-- **Target and workspace isolation.** The live Kubernetes API incarnation
-  and explicit credentials select the target. Each Environment owns its
-  Runner identity, runtime objects, and Terraform workspace.
-- **Fenced recovery and safe finalization.** The Controller rechecks the
-  original Run and Job before issuing a fresh recovery Plan for tracked S3
-  infrastructure. Application cleanup settles before Terraform Destroy.
+- **Exact approval and immutable evidence.** The approval binds the Plan Run
+  UID, artifact digests and execution context. Durable Job and terminal
+  records support leader takeover.
+- **Target and workspace isolation.** Each Environment owns its Runner
+  identity and runtime objects. The Controller verifies the enrolled
+  Kubernetes API incarnation before remote writes.
+- **Fenced recovery and safe finalization.** Recovery verifies the original
+  Job and current cloud effects, then requires a fresh approval. Runtime
+  cleanup settles before Terraform Destroy.
 - **Stateful applications.** KPCP owns the Halter declaration and observes
-  current-generation readiness. Halter owns slots, replication, rollout,
-  and workload storage.
+  current-generation readiness. Halter manages Valkey slots, replication,
+  rollout and storage.
 
-[Architecture and API contracts](docs/architecture.md) ·
-[Recovery workflow](docs/deployment.md#recovery-of-an-uncertain-deletion) ·
-[Halter integration](docs/halter-gap-analysis.md)
-
-## Quick start
+## Start here
 
 Use the Go version in [go.mod](go.mod), Node.js with npm, and Python 3.
-With Make installed, the usual checks are:
 
 ```sh
 npm --prefix web ci
@@ -55,20 +47,22 @@ make test
 make lint
 ```
 
-[Development](docs/development.md#local-checks) lists equivalent commands and
-the console setup. [Deployment](docs/deployment.md) covers a supplied
-management API, target registry, backend, and immutable images. Run Core,
-Recovery, or Halter through the [same guarded E2E launcher](docs/development.md#guarded-e2e).
+- [Architecture and API contracts](docs/architecture.md)
+- [Deployment and recovery](docs/deployment.md)
+- [Development and regression tests](docs/development.md)
+- [Release acceptance and known limitations](docs/release.md)
 
-## Acceptance
+## Engineering acceptance
 
-Pre-2.6, Phase 2.6 Recovery, and Phase 3 passed on the tagged release. Core
-Freeze and final engineering acceptance were GO, with an independent review.
-The tag contains the full implementation, evidence, and original test records.
-[Acceptance and scope](docs/release.md) · [Acceptance summary](docs/acceptance.json) ·
-[Accepted release on GitHub](https://github.com/miku-wwl/kube-platform-control-plane/tree/v0.3.0-engineering-accepted)
+The tagged release passed Pre-2.6, Phase 2.6 Recovery, and Phase 3, with a
+Core Freeze GO, independent review and final engineering GO. The accepted
+lab used Docker Desktop and Kind, external LocalStack for the S3 lifecycle,
+and Halter Valkey with OpenEBS Rawfile CSI for the stateful lane. The full
+reports, original receipts, detailed evidence and historical E2E drivers
+are in [`v0.3.0-engineering-accepted`](https://github.com/miku-wwl/kube-platform-control-plane/tree/v0.3.0-engineering-accepted).
 
-The live evidence covers the reviewed S3 lifecycle on LocalStack and a
-single-host Kind/Rawfile topology. Production AWS/EKS, cloud IAM, and
-cross-host storage recovery require their own validation.
-[Known limitations](docs/release.md#known-limitations) · [License](LICENSE)
+`main` is the maintained product branch, with offline CI and a small,
+explicitly Guard-admitted live smoke suite. Production AWS/EKS, cloud IAM
+and cross-host storage recovery require separate validation.
+
+[License](LICENSE)

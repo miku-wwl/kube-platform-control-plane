@@ -5,6 +5,20 @@ external service with host and Pod routes supplied by the operator. AWS
 infrastructure owned by KPCP starts and ends with Terraform. The lab uses
 dummy identity `000000000000` and a dummy secret value `test`.
 
+## Build the deployment images
+
+From a clean checkout, build the Controller and Runner for the supplied
+cluster architecture. Push to a registry reachable from the cluster and
+use the resulting `name@sha256:...` references in the manager deployment
+and EnvironmentClass. Use registry paths you own.
+
+```sh
+docker buildx build --platform linux/amd64 --push -t "$REGISTRY/kpcp-controller:$VERSION" .
+docker buildx build --platform linux/amd64 --push -f runner.Dockerfile -t "$REGISTRY/kpcp-runner:$VERSION" .
+docker buildx imagetools inspect "$REGISTRY/kpcp-controller:$VERSION"
+docker buildx imagetools inspect "$REGISTRY/kpcp-runner:$VERSION"
+```
+
 ## Backend and artifact storage
 
 Copy [the bootstrap module](../config/terraform/localstack-bootstrap/) and
@@ -42,14 +56,22 @@ endpoints = {
 }
 ```
 
-Use a dedicated namespace ConfigMap with key `backend.hcl` and a separate
-emulator credential Secret. Freeze the backend, module source, route profile
-and credential Ref in the EnvironmentClass. Deploy the
-[CRDs](../config/crd/bases/), [management RBAC](../config/rbac/), and a
-site-specific copy of the [manager template](../config/manager/manager.yaml)
-with the exact image, registry, artifact bucket and egress. The Leader Lease is
-enabled in the replica deployment. Bind Pod network egress to the Git, emulator,
-Kubernetes, DNS and required provider endpoints for the supplied environment.
+In the management cluster, use a dedicated tenant namespace ConfigMap with key
+`backend.hcl` and a separate emulator credential Secret. The Class references
+both objects in the Environment's namespace. Use the
+[API types](../api/v1alpha1/types.go) and [S3 fixture inputs](../test/fixtures/terraform/aws-compatible-basic/)
+to supply the immutable module revision, backend, Runner digest, execution
+profile, target and manual approval policy.
+
+Apply the [CRDs](../config/crd/bases/), [manager namespace](../config/manager/namespace.yaml)
+and [management RBAC](../config/rbac/). Prepare a site-specific copy of the
+[manager deployment](../config/manager/manager.yaml) with the built image
+and the target registry and kubeconfig mounts. Enable execution with
+`PCP_ENABLE_TERRAFORM_EXECUTION=true` in the prepared lab. Set the artifact
+endpoint, region and bucket through `PCP_ARTIFACT_ENDPOINT`,
+`PCP_ARTIFACT_REGION` and `PCP_ARTIFACT_BUCKET` when using a shared store.
+The replicas coordinate through a Leader Lease. Set management and Runner
+egress for the actual Git, emulator, Kubernetes, DNS and provider routes.
 
 ## Target and application enrollment
 
@@ -60,10 +82,17 @@ Supply a private target registry through `PCP_TARGETS_FILE` and a trusted
 an explicit context name, and `endpoint: kubeconfig:<context>`. The Controller
 checks the target identity against the live API before runtime mutation.
 
-Install the [pinned Halter release](../config/halter/release.json) through the
-[Kind installer](../scripts/install-halter-kind.ps1). Configure secure,
-appropriately scoped target credentials and storage. In a new immutable
-EnvironmentClass, select the reviewed runtime contract:
+For a supplied Kind target, use the [Kind installer](../scripts/install-halter-kind.ps1)
+to build and load the [pinned Halter release](../config/halter/release.json),
+install its CRDs and configure the operator. Use a private work directory.
+Add `-InstallRetainedLocalStorage` for the supplied Kind local-path class.
+
+```powershell
+./scripts/install-halter-kind.ps1 -Cluster $target -Kubeconfig $targetConfig -WorkDirectory $privateDirectory -InstallRetainedLocalStorage
+```
+
+Supply scoped target credentials. In a new immutable EnvironmentClass,
+select the reviewed runtime contract.
 
 ```yaml
 spec:
@@ -79,14 +108,11 @@ An Environment can select that Class with `spec.valkey.enabled: true`,
 `shards` and `replicas`. The target namespace embeds the Environment UID. KPCP
 creates and prunes the domain CR through ResourceSet ownership. The Halter
 Controller reconciles the workload and storage requirements in the target.
-The supplied local-path StorageClass supports retention of PVC/PV data in the
-target cluster. The guarded application experiment uses
-[kpcp-rawfile-retain](../config/halter/rawfile-kind-values.yaml) with the pinned
-OpenEBS Rawfile chart and separate loop-backed ext4 volumes. The CSI chart
-runs on the dedicated target with snapshots and analytics disabled. Confirm
-genuine resize using the mounted filesystem capacity, original Pod UID and
-data reads. Retire test storage only after checking the exact claim and volume
-identities. [OpenEBS volume resize](https://openebs.io/docs/main/user-guides/local-storage-user-guide/local-pv-rawfile/advanced-operations/rawfile-resize)
+The supplied [local-path StorageClass](../config/halter/storage-kind.yaml)
+retains PVC/PV data inside the Kind target. With externally installed OpenEBS
+Rawfile CSI, choose an explicit `Retain` StorageClass with expansion enabled
+for deployments that need online resize. The reviewed Rawfile chart, loop
+devices and expansion receipts are recorded in the [historical release](release.md).
 
 ## Recovery of an uncertain deletion
 
@@ -122,4 +148,4 @@ Use normal runtime prune and approved Terraform Destroy before removing
 management resources. Archive required state and evidence, then empty only
 the installation's verified artifact/state bucket data and destroy the two
 bootstrap buckets using the retained Terraform state. The bootstrap has no
-emulator lifecycle resource. [Architecture](architecture.md) · [Guarded E2E](development.md#guarded-e2e)
+emulator lifecycle resource. [Architecture](architecture.md) · [Guarded smoke](development.md#guarded-smoke)

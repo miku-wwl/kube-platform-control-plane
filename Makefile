@@ -1,4 +1,4 @@
-.PHONY: build test lint api web
+.PHONY: build test race lint api web
 
 build:
 	go build ./...
@@ -7,6 +7,9 @@ build:
 test:
 	go test ./... -count=1
 	npm --prefix web test
+
+race:
+	go test -race ./...
 
 lint:
 	go vet ./...

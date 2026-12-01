@@ -1,13 +1,10 @@
 # Development
 
-Use Go matching [go.mod](../go.mod), Node.js and npm, and Python 3. The
-guarded Windows lab also needs PowerShell 7.2+, Docker Desktop, Kind,
-kubectl, Git, Helm, and Terraform 1.14.0.
+Use the Go version in [go.mod](../go.mod), Node.js with npm, Python 3 and
+Terraform 1.14.0. Run the checks from a clean checkout so Go's package
+wildcard covers repository packages.
 
 ## Local checks
-
-Run from a clean checkout. Go's package wildcard can include Go files in
-untracked scratch directories.
 
 ```sh
 go test ./... -count=1
@@ -18,100 +15,75 @@ npm --prefix web ci
 npm --prefix web test
 npm --prefix web run typecheck
 npm --prefix web run build
-terraform fmt -check -recursive config/terraform
-terraform fmt -check -recursive test/fixtures/terraform
+terraform fmt -check -recursive
 python scripts/check_markdown_links.py
-python scripts/verify_release_evidence.py
 ```
 
-In a checkout missing tags, fetch the accepted tag with
-`git fetch origin tag v0.3.0-engineering-accepted`. The evidence verifier
-validates the compact summary against the tag. `--check-source` also checks
-the current Git revision against the frozen inputs and Halter patch.
-Terraform validation uses `init -backend=false -input=false -lockfile=readonly`
-and `validate` in the bootstrap and basic fixture modules.
+For each of the [bootstrap](../config/terraform/localstack-bootstrap/) and
+[S3 fixture](../test/fixtures/terraform/aws-compatible-basic/) modules, run
+`terraform init -backend=false -input=false -lockfile=readonly` and
+`terraform validate` in that directory. CRDs and Go deep copies are generated
+from [`api/v1alpha1`](../api/v1alpha1/) with controller-gen v0.16.5.
 
-The local console uses the supplied management kubeconfig and its active
-context. For example, in separate PowerShell terminals:
-
-```powershell
-$env:AI_PROVIDER = 'deterministic'
-go run ./cmd/platform-api
-```
-
-```powershell
-npm --prefix web run dev
-```
-
-The API binds to `127.0.0.1:8090` and Vite to `127.0.0.1:5173`.
+Run `go run ./cmd/platform-api` against the supplied management kubeconfig,
+then `npm --prefix web run dev` in a separate terminal. The API binds
+to `127.0.0.1:8090` and Vite to `127.0.0.1:5173`. Set
+`AI_PROVIDER=deterministic` for local drafting.
 [API write boundaries](architecture.md#api-write-boundaries)
 
-## Guarded E2E
+## Regression coverage
 
-Supply an existing licensed LocalStack on `127.0.0.1:4566`, named
-`localstack-main` in the `desktop-linux` Docker context, with persistent
-storage. The Windows Guard profile expects the Docker data root and the
-LocalStack state bind on D:. The Guard checks capacity before bootstrapping
-and before mutation, and requires unrelated Kind nodes to be settled.
-
-Choose a private lab directory. Use the installed Guard or make one private
-copy of the [bundled Guard and route probe](../scripts/guarded-e2e/infrastructure/).
-Configure the D: paths and protected Kind cluster names using the
-[host profile template](../scripts/guarded-e2e/infrastructure/host-profile.example.json).
-Use the same Guard directory across lanes so they share a lease. Prewarm
-dependencies before entering the guarded stages. The launcher records receipts
-and a transcript in each private run directory.
-
-```powershell
-$lab = '<absolute private lab directory>'
-$infra = Join-Path $lab 'guard-infra'
-$mirror = Join-Path $lab 'provider-mirror'
-$fixture = ./scripts/prepare-acceptance-fixture.ps1 -Destination (Join-Path $lab 'fixture') | ConvertFrom-Json
-go mod download
-go -C (Join-Path $infra 'pod-probe') mod download
-npm --prefix web ci
-terraform -chdir=config/terraform/localstack-bootstrap providers mirror -platform=windows_amd64 $mirror
-
-$acceptance = @{
-    FixtureRepository = $fixture.FixtureRepository
-    SourceRevision = $fixture.SourceRevision
-    PartialRevision = $fixture.PartialRevision
-    AlternateRevision = $fixture.AlternateRevision
-    ProviderMirror = $mirror
-    InfrastructureDirectory = $infra
-}
-$core = Join-Path $lab 'core'
-./scripts/run-guarded-kind-e2e.ps1 @acceptance -Lane Core -RunDirectory $core
-```
-
-| Lane | Live contracts |
+| Path | Coverage |
 | --- | --- |
-| Core | Native S3 lock, Plan/Apply/Destroy, update/NoChange, approvals, artifact tamper cases, cluster/workspace isolation, takeover, fail-closed startup and runtime field ownership, and the full Recovery cases |
-| Recovery | Focused E04/E05/F01/F02-F03 fault injection, saved recovery Plan and approval, concurrent approval, leader takeover, and convergence/deletion race |
-| Halter | Independent application and volume isolation, real CSI resize, scaling, Pod/worker failover, rolling health, drift repair, retained-volume cleanup, and linked Terraform Destroy recovery |
+| [Controller](../internal/controller/) and [Runner](../cmd/terraform-runner/) | Exact approval and deduplication, Job and evidence identity, durable Recovery fence and finalizers, rejection of mismatched state or unsupported recovery effects |
+| [Target, runtime and Terraform](../internal/) | Target identity verification, ownership and readiness, and saved-plan execution |
+| [Live smoke](../e2e/) | Real S3 Plan/Apply/Destroy, rejection of a wrong plan digest, optional Halter readiness and pruning, and Kubernetes server-side apply ownership |
+| [LocalStack integration](../internal/artifacts/localstack_test.go) | STS, artifact immutability and native state locking when explicitly enabled in an admitted lab |
 
-Select `-Lane Recovery` with a new run directory for a focused regression.
-Core always exercises these cases on its own fresh fixture. Each lane owns
-its Kind identities and its LocalStack resources. Raw receipts and
-kubeconfigs belong in the private run directory.
+## Guarded smoke
 
-After the matching Core build completes, prepare the pinned Halter source
-and Rawfile chart. The launcher requires the completed Core transcript,
-coverage, static checks, startup and ownership receipts, and cleanup.
-It verifies that the Halter lane uses the same build identities.
+Use an already deployed, disposable Kind lab and its installed external
+Infrastructure Guard. Supply the Guard's verified kubeconfig, probe and
+LocalStack routes, and plan the host and storage budget for the selected
+workload. Prepare the management and optional separate target with the
+[deployment guide](deployment.md). For the lifecycle smoke, allocate a
+private `kpcp-smoke-*` namespace for the backend ConfigMap and mock
+credential Secret and an unused, manual-approval EnvironmentClass. Use the
+[pinned fixture module](../test/fixtures/terraform/aws-compatible-basic/),
+a fresh `kpcp-smoke-*` S3 bucket input, and the direct emulator routes
+`http://127.0.0.1:4566` (host) and `http://host.docker.internal:4566` (Pod).
+A Halter Class also needs the admitted second context and its live
+`kube-system` UID in `spec.target.incarnationID`.
+
+In the private E2E configuration accepted by the Guard, set `Kubeconfig`
+(absolute path), `Context`, `HostEndpoint`, `PodEndpoint`, `SmokeNamespace`
+and `SmokeClass`. Set `SecondContext` for Halter and for the field ownership
+check. Use the same namespace and Class names as the prepared fixture.
+
+Use the installed Guard's `Run` mode and a private stage file. Supply the
+fixture via `-E2EConfigPath`, the stage via `-StageFile`, and the verified
+cluster names, UID arguments and probe via the installed Guard's parameters.
+Within that stage, run the desired test through the Guard mutation wrapper.
 
 ```powershell
-$halter = Join-Path $lab 'halter-upstream'
-git clone --branch v0.0.50 https://github.com/halter/valkey-cluster-operator.git $halter
-go -C $halter mod download
-helm pull rawfile-localpv --repo https://openebs.github.io/rawfile-localpv --version 0.15.3 --destination $lab
-$chart = Join-Path $lab 'rawfile-localpv-0.15.3.tgz'
-./scripts/run-guarded-kind-e2e.ps1 @acceptance -Lane Halter -RunDirectory (Join-Path $lab 'halter') `
-    -CompletedCoreRun $core -HalterSourceRepository $halter -RawfileChart $chart
+Invoke-KpcpGuardedMutation -Name 'lifecycle-smoke' -Action {
+    $env:KPCP_SMOKE = '1'
+    go test ./e2e -run '^TestInfrastructureLifecycle$' -count=1 -v
+    if ($LASTEXITCODE -ne 0) { throw 'Lifecycle smoke failed' }
+}
+
+Invoke-KpcpGuardedMutation -Name 'runtime-field-ownership' -Action {
+    $env:KPCP_RUNTIME_FIELD_CHECK = '1'
+    go test ./e2e -run '^TestRuntimeFieldOwnership$' -count=1 -v
+    if ($LASTEXITCODE -ne 0) { throw 'Runtime ownership smoke failed' }
+}
 ```
 
-After a stopped or failed run, reconcile its Guard lease, owned Kubernetes
-workloads, Terraform state, and cloud effects before taking further action.
-The fresh-run launcher requires a new directory. Keep the complete tagged
-release for reproducing its historical checkpoints.
-[Deployment and recovery](deployment.md) · [Accepted release](release.md)
+The tests check the active stage and stop signal before each explicit write.
+They leave backend and Class ownership with the operator. Retain the fixture
+after a stop or failed mutation and reconcile the lease, workload identities,
+and Terraform state before cleanup. The successful Halter smoke leaves
+its retained namespace and storage for the lab owner to review.
+
+The complete fault-injection and stateful acceptance fixtures are in the
+[accepted release](release.md).

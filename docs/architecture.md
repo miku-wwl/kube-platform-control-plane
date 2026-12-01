@@ -82,13 +82,20 @@ existing owned resource the Controller can migrate its own managed fields
 into server-side Apply with a resource-version precondition. A field owned
 by another manager can still produce a conflict.
 
-Halter reconciles the actual Valkey workload, including cluster slots,
-replicas, rollout, and storage. The compatibility patch publishes
-`KPCPReady` for the current generation once those requirements settle.
-ResourceSet tracks the domain CR. The Retain contract leaves the application
-namespace, claims and volumes outside platform pruning. Infrastructure
-Destroy waits until the application lifecycle clears.
-[Halter integration details](halter-gap-analysis.md)
+Halter reconciles `cache.halter.io/v1alpha1` ValkeyCluster workloads,
+including slot placement, replication, rollout and storage. The deployment
+pins upstream v0.0.50 and a Valkey image digest. The compatibility patch
+publishes `KPCPReady` for the current generation after topology, slots and
+rollout settle. It checks the live role before replacing a replicated primary
+and waits for a healthy handoff.
+[Release inputs](../config/halter/release.json) ·
+[Patch](../config/halter/readiness.patch) · [Upstream MIT license](../config/halter/LICENSE-upstream)
+
+ResourceSet tracks the domain CR by UID. The Retain contract preserves
+the application namespace, claims and volumes when the declaration is
+pruned. Infrastructure Destroy waits for application finalization. The live
+Rawfile expansion configuration and the full Halter design review are in
+the [accepted release](release.md).
 
 ## API write boundaries
 

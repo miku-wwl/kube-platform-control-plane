@@ -1,5 +1,4 @@
-artifacts/e2e/
-/artifacts/qa/
+/artifacts/
 tmp/
 *.log
 **/.terraform/
@@ -21,7 +20,7 @@ coverage.html
 /web/dist/
 /web/*.tsbuildinfo
 
-# Private acceptance inputs and machine-local outputs
+# Private lab inputs and machine-local outputs
 .env
 .env.*
 !.env.example
@@ -36,5 +35,3 @@ coverage.html
 *.oci.tar.gz
 __pycache__/
 *.pyc
-/scripts/guarded-e2e/infrastructure/host-profile.local.json
-/scripts/guarded-e2e/infrastructure/guard/
