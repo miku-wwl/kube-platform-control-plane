@@ -1,0 +1,49 @@
+name: Container images
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/*images.yml'
+      - '.dockerignore'
+      - '*Dockerfile'
+      - 'go.*'
+      - 'api/**'
+      - 'cmd/controller/**'
+      - 'cmd/terraform-runner/**'
+      - 'internal/**'
+      - 'config/halter/**'
+      - 'config/terraform/runner.tfrc'
+      - 'test/fixtures/terraform/aws-compatible-basic/**'
+  push:
+    tags: ['images/v*']
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish from an existing images/vMAJOR.MINOR.PATCH tag
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && !inputs.publish)
+    uses: ./.github/workflows/build-images.yml
+    with:
+      publish: false
+
+  release:
+    if: github.repository == 'miku-wwl/kube-platform-control-plane' && (github.event_name == 'push' || inputs.publish)
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    uses: ./.github/workflows/build-images.yml
+    with:
+      publish: true

@@ -1,0 +1,219 @@
+name: Build and verify images
+
+on:
+  workflow_call:
+    inputs:
+      publish:
+        type: boolean
+        required: true
+
+jobs:
+  image:
+    name: ${{ matrix.component }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - component: controller
+            dockerfile: Dockerfile
+          - component: runner
+            dockerfile: runner.Dockerfile
+          - component: halter
+            dockerfile: config/halter/Dockerfile
+    env:
+      LOCAL_IMAGE: kpcp-${{ matrix.component }}:candidate
+      IMAGE: ghcr.io/miku-wwl/kpcp-${{ matrix.component }}
+      PLATFORM: linux/amd64
+      DOCKER_BUILD_RECORD_UPLOAD: 'false'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Resolve build identity
+        id: build
+        env:
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          version="sha-$GITHUB_SHA"
+          if [[ "$PUBLISH" == true ]]; then
+            [[ "$GITHUB_REF" =~ ^refs/tags/images/v([0-9]+\.[0-9]+\.[0-9]+)$ ]]
+            version="${BASH_REMATCH[1]}"
+            git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          fi
+          epoch=$(git show -s --format=%ct "$GITHUB_SHA")
+          printf 'version=%s\nepoch=%s\n' "$version" "$epoch" >> "$GITHUB_OUTPUT"
+
+      - name: Verify and prepare Halter source
+        if: matrix.component == 'halter'
+        id: halter
+        run: |
+          release=config/halter/release.json
+          url=$(jq -er .source "$release")
+          revision=$(jq -er .revision "$release")
+          tag=$(jq -er .tag "$release")
+          patch=$(jq -er .patchSHA256 "$release")
+          bundle=$(jq -er .bundleSHA256 "$release")
+          test "$url" = https://github.com/halter/valkey-cluster-operator.git
+          printf '%s  %s\n' "$patch" config/halter/readiness.patch "$bundle" config/halter/upstream.yaml | sha256sum --check
+          git init --quiet "$RUNNER_TEMP/halter"
+          git -C "$RUNNER_TEMP/halter" fetch --depth=1 "$url" "refs/tags/$tag"
+          test "$(git -C "$RUNNER_TEMP/halter" rev-parse 'FETCH_HEAD^{commit}')" = "$revision"
+          source="$RUNNER_TEMP/halter-source"
+          mkdir "$source"
+          git -C "$RUNNER_TEMP/halter" archive "$revision" | tar -x -C "$source"
+          cmp "$source/LICENSE" <(tr -d '\r' < config/halter/LICENSE-upstream)
+
+          kustomize=$(jq -er .kustomizeVersion "$release")
+          test "$kustomize" = 5.8.1
+          archive="$RUNNER_TEMP/kustomize.tar.gz"
+          curl -fsSL --retry 3 "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v$kustomize/kustomize_v${kustomize}_linux_amd64.tar.gz" -o "$archive"
+          echo "029a7f0f4e1932c52a0476cf02a0fd855c0bb85694b82c338fc648dcb53a819d  $archive" | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP" kustomize
+          "$RUNNER_TEMP/kustomize" build "$source/config/default" | cmp config/halter/upstream.yaml -
+
+          git -C "$source" apply --check "$GITHUB_WORKSPACE/config/halter/readiness.patch"
+          git -C "$source" apply "$GITHUB_WORKSPACE/config/halter/readiness.patch"
+          python3 - "$source" "$release" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+
+          root, release = map(Path, sys.argv[1:])
+          pins = json.loads(release.read_text())
+          file = root / "internal/controller/valkeycluster_controller_statefulset.go"
+          original = file.read_text()
+          template = json.dumps(pins["exporterTemplateImage"])
+          assert original.count(template) == 1
+          file.write_text(original.replace(template, json.dumps(pins["exporterLinuxAMD64Image"])))
+          PY
+          {
+            echo "context=$source"
+            echo 'labels<<HALTER_LABELS'
+            echo "io.kpcp.upstream.revision=$revision"
+            echo "io.kpcp.upstream.release=$tag"
+            echo "io.kpcp.halter.patch.sha256=$patch"
+            echo "io.kpcp.halter.bundle.sha256=$bundle"
+            echo HALTER_LABELS
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build once for test and publication
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ steps.halter.outputs.context || '.' }}
+          file: ${{ matrix.dockerfile }}
+          platforms: ${{ env.PLATFORM }}
+          load: true
+          provenance: false
+          tags: ${{ env.LOCAL_IMAGE }}
+          cache-from: type=gha,scope=kpcp-${{ matrix.component }}
+          cache-to: type=gha,scope=kpcp-${{ matrix.component }},mode=min
+          build-args: SOURCE_DATE_EPOCH=${{ steps.build.outputs.epoch }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ steps.build.outputs.version }}
+            io.kpcp.build.platform=${{ env.PLATFORM }}
+            ${{ steps.halter.outputs.labels }}
+
+      - name: Verify image entry point and platform
+        run: |
+          test "$(docker image inspect "$LOCAL_IMAGE" --format '{{.Os}}/{{.Architecture}}')" = "$PLATFORM"
+          docker run --rm --network none --read-only "$LOCAL_IMAGE" --help
+
+      - name: Test offline provider install with the original lockfile
+        if: matrix.component == 'runner'
+        run: |
+          docker run --rm --network none --read-only --user 1000:1000 \
+            --tmpfs /workspace:rw,mode=1777 --env HOME=/workspace \
+            --volume "$PWD/test/fixtures/terraform/aws-compatible-basic:/fixture:ro" \
+            --entrypoint /bin/sh "$LOCAL_IMAGE" -ec '
+              cd /workspace
+              cp /fixture/main.tf /fixture/variables.tf /fixture/.terraform.lock.hcl .
+              terraform version -json | grep -Fq "\"terraform_version\": \"1.14.0\""
+              terraform init -backend=false -input=false -lockfile=readonly -no-color
+              test -L .terraform/providers/registry.terraform.io/hashicorp/aws/5.100.0/linux_amd64
+              terraform validate -no-color
+              cmp .terraform.lock.hcl /fixture/.terraform.lock.hcl
+            '
+
+      - name: Scan the candidate image for vulnerabilities
+        id: scan
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: ${{ env.LOCAL_IMAGE }}
+          fail-build: true
+          severity-cutoff: critical
+          only-fixed: false
+          output-format: json
+          output-file: ${{ runner.temp }}/vulnerabilities.json
+      - name: Generate SBOM for the same candidate
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: ${{ env.LOCAL_IMAGE }}
+          format: spdx-json
+          output-file: ${{ runner.temp }}/image.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - name: Retain scan and SBOM
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.component }}-security
+          path: |
+            ${{ runner.temp }}/vulnerabilities.json
+            ${{ runner.temp }}/image.spdx.json
+
+      - name: Sign in to GHCR
+        if: inputs.publish
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish and verify immutable version tags
+        if: inputs.publish
+        id: published
+        env:
+          VERSION: ${{ steps.build.outputs.version }}
+        run: |
+          sha_tag="sha-$GITHUB_SHA"
+          for tag in "$VERSION" "$sha_tag"; do
+            if result=$(docker buildx imagetools inspect "$IMAGE:$tag" 2>&1); then
+              echo "::error::$IMAGE:$tag already exists"
+              exit 1
+            fi
+            if ! grep -Eqi '(manifest unknown|name unknown|: not found)' <<< "$result"; then
+              printf '%s\n' "$result" >&2
+              exit 1
+            fi
+          done
+          for tag in "$VERSION" "$sha_tag"; do
+            docker tag "$LOCAL_IMAGE" "$IMAGE:$tag"
+            docker push "$IMAGE:$tag"
+          done
+          digest=$(docker buildx imagetools inspect "$IMAGE:$VERSION" --format '{{json .Manifest}}' | jq -er .digest)
+          sha_digest=$(docker buildx imagetools inspect "$IMAGE:$sha_tag" --format '{{json .Manifest}}' | jq -er .digest)
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ && "$digest" = "$sha_digest" ]]
+          test "$(docker image inspect "$LOCAL_IMAGE" --format '{{range .RepoDigests}}{{println .}}{{end}}' | grep -Fx "$IMAGE@$digest")" = "$IMAGE@$digest"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          printf '\n%s version %s at %s\n' "$IMAGE" "$VERSION" "$digest" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Sign build provenance
+        if: inputs.publish
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.published.outputs.digest }}
+          push-to-registry: true
+      - name: Sign SBOM
+        if: inputs.publish
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.published.outputs.digest }}
+          sbom-path: ${{ runner.temp }}/image.spdx.json
+          push-to-registry: true
