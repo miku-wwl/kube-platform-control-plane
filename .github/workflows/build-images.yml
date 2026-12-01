@@ -55,9 +55,11 @@ jobs:
           revision=$(jq -er .revision "$release")
           tag=$(jq -er .tag "$release")
           patch=$(jq -er .patchSHA256 "$release")
+          dependency_patch=$(jq -er .dependencyPatchSHA256 "$release")
           bundle=$(jq -er .bundleSHA256 "$release")
           test "$url" = https://github.com/halter/valkey-cluster-operator.git
-          printf '%s  %s\n' "$patch" config/halter/readiness.patch "$bundle" config/halter/upstream.yaml | sha256sum --check
+          printf '%s  %s\n' "$patch" config/halter/readiness.patch "$dependency_patch" config/halter/security-dependencies.patch \
+            "$bundle" config/halter/upstream.yaml | sha256sum --check
           git init --quiet "$RUNNER_TEMP/halter"
           git -C "$RUNNER_TEMP/halter" fetch --depth=1 "$url" "refs/tags/$tag"
           test "$(git -C "$RUNNER_TEMP/halter" rev-parse 'FETCH_HEAD^{commit}')" = "$revision"
@@ -76,6 +78,7 @@ jobs:
 
           git -C "$source" apply --check "$GITHUB_WORKSPACE/config/halter/readiness.patch"
           git -C "$source" apply "$GITHUB_WORKSPACE/config/halter/readiness.patch"
+          git -C "$source" apply "$GITHUB_WORKSPACE/config/halter/security-dependencies.patch"
           python3 - "$source" "$release" <<'PY'
           import json
           import sys
@@ -96,6 +99,7 @@ jobs:
             echo "io.kpcp.upstream.release=$tag"
             echo "io.kpcp.halter.patch.sha256=$patch"
             echo "io.kpcp.halter.bundle.sha256=$bundle"
+            echo "io.kpcp.halter.dependencies.sha256=$dependency_patch"
             echo HALTER_LABELS
           } >> "$GITHUB_OUTPUT"
 
@@ -128,7 +132,7 @@ jobs:
         if: matrix.component == 'runner'
         run: |
           docker run --rm --network none --read-only --user 1000:1000 \
-            --tmpfs /workspace:rw,mode=1777 --env HOME=/workspace \
+            --tmpfs /workspace:rw,mode=1777 --tmpfs /tmp:rw,mode=1777 --env HOME=/workspace \
             --volume "$PWD/test/fixtures/terraform/aws-compatible-basic:/fixture:ro" \
             --entrypoint /bin/sh "$LOCAL_IMAGE" -ec '
               cd /workspace

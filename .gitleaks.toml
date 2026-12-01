@@ -1,0 +1,12 @@
+[extend]
+useDefault = true
+
+[[rules]]
+id = "generic-api-key"
+
+[[rules.allowlists]]
+description = "Public Go module checksums in the Halter dependency patch"
+condition = "AND"
+paths = ['''^config[/\\]halter[/\\]security-dependencies\.patch$''']
+regexTarget = "match"
+regexes = ['''^(valkey-go v1\.0\.56|oauth2 v0\.(21|34)\.0) h1:[A-Za-z0-9/+]{43}=$''']
