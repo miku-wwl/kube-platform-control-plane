@@ -36,21 +36,31 @@ flowchart LR
   current-generation readiness. Halter manages Valkey slots, replication,
   rollout and storage.
 
-## Start here
+## Deploy
 
-Use the Go version in [go.mod](go.mod), Node.js with npm, and Python 3.
+Use `kubectl` with Kustomize and Kubernetes credentials for the management
+and target clusters. The manifests pin the Linux amd64 images by digest.
 
 ```sh
-npm --prefix web ci
-make build
-make test
-make lint
+kubectl --context "$MANAGEMENT" apply --server-side -k config
+kubectl --context "$TARGET" apply --server-side -k config/halter
 ```
 
-- [Architecture and API contracts](docs/architecture.md)
-- [Deployment and recovery](docs/deployment.md)
-- [Development and regression tests](docs/development.md)
-- [Release acceptance and known limitations](docs/release.md)
+For release `0.3.1`, see the
+[image lock](config/images.lock.json) and the public GHCR packages.
+The Controller and patched Halter are independently deployable. The Runner
+release is held by dependency security findings. Terraform execution requires
+an approved Runner pinned by digest.
+[Controller](https://github.com/miku-wwl/kube-platform-control-plane/pkgs/container/kpcp-controller) ·
+[Patched Halter](https://github.com/miku-wwl/kube-platform-control-plane/pkgs/container/kpcp-halter)
+
+The [deployment guide](docs/deployment.md) covers external LocalStack,
+target credentials, retained storage, and the EnvironmentClass. The
+[development guide](docs/development.md) covers the optional Console and API,
+local checks, and image releases.
+
+[Architecture and API contracts](docs/architecture.md) ·
+[Release acceptance and known limitations](docs/release.md)
 
 ## Engineering acceptance
 

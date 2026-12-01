@@ -23,6 +23,23 @@ focused callback rerun and completed Guard teardown.
 - [Source and build attestation with Recovery and cleanup receipts](https://github.com/miku-wwl/kube-platform-control-plane/blob/v0.3.0-engineering-accepted/docs/evidence/release-attestation.json)
 - [Historical Phase 2.5 decisions](https://github.com/miku-wwl/kube-platform-control-plane/blob/v0.3.0-engineering-accepted/docs/phase2.5/qa/PHASE25_FINAL_FREEZE.md)
 
+## Container distribution 0.3.1
+
+The Linux amd64 Controller and patched Halter images are published with
+SemVer and full source revision tags. The manifests use the
+[digests in the image lock](../config/images.lock.json). The OCI source
+tag is [`images/v0.3.1`](https://github.com/miku-wwl/kube-platform-control-plane/tree/images/v0.3.1).
+These builds have their own image identities. The historical tag above
+retains the original accepted builds and results.
+
+The Controller and Halter jobs passed the Critical vulnerability gate.
+The Terraform 1.14.0/AWS 5.100.0 Runner passed offline installation,
+read-only lockfile and provider validation. Its image scan found Critical
+findings in the Alpine base and the pinned vendor binaries, so the release
+workflow held the package and the image lock records the Runner as pending.
+The default management deployment leaves execution disabled.
+[Container build and scan results](https://github.com/miku-wwl/kube-platform-control-plane/actions/runs/46753959599)
+
 ## Maintained branch
 
 `main` carries the product, deployment tools and ongoing regression checks.

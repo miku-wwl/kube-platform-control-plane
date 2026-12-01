@@ -1,0 +1,10 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - bases/platform.example.io_changeapprovals.yaml
+  - bases/platform.example.io_environmentclasses.yaml
+  - bases/platform.example.io_infrastacks.yaml
+  - bases/platform.example.io_platformenvironments.yaml
+  - bases/platform.example.io_resourcesets.yaml
+  - bases/platform.example.io_terraformruns.yaml
+  - bases/platform.example.io_valkeyclusters.yaml

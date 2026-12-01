@@ -1,151 +1,156 @@
 # Deployment and recovery
 
-KPCP deploys into a supplied management Kubernetes API. LocalStack is an
-external service with host and Pod routes supplied by the operator. AWS
-infrastructure owned by KPCP starts and ends with Terraform. The lab uses
-dummy identity `000000000000` and a dummy secret value `test`.
+Use two supplied Kubernetes APIs. The management API stores KPCP resources
+and runs the Controller and Terraform Jobs. The target API hosts Halter
+and Valkey. The [image lock](../config/images.lock.json) records the
+released Linux amd64 digests and their source revision.
 
-## Build the deployment images
+## Install the management plane and target operator
 
-From a clean checkout, build the Controller and Runner for the supplied
-cluster architecture. Push to a registry reachable from the cluster and
-use the resulting `name@sha256:...` references in the manager deployment
-and EnvironmentClass. Use registry paths you own.
+Clone the KPCP repository at the deployment release and run from its root.
+Set `MANAGEMENT` and `TARGET` to explicit kubeconfig contexts.
 
 ```sh
-docker buildx build --platform linux/amd64 --push -t "$REGISTRY/kpcp-controller:$VERSION" .
-docker buildx build --platform linux/amd64 --push -f runner.Dockerfile -t "$REGISTRY/kpcp-runner:$VERSION" .
-docker buildx imagetools inspect "$REGISTRY/kpcp-controller:$VERSION"
-docker buildx imagetools inspect "$REGISTRY/kpcp-runner:$VERSION"
+kubectl --context "$MANAGEMENT" apply --server-side -k config
+kubectl --context "$TARGET" apply --server-side -k config/halter
+kubectl --context "$MANAGEMENT" -n platform-system rollout status deployment/platform-control-plane
+kubectl --context "$TARGET" wait --for=condition=Established crd/valkeyclusters.cache.halter.io
+kubectl --context "$TARGET" -n valkey-cluster-operator-system rollout status deployment/valkey-cluster-operator-controller-manager
 ```
 
-## Backend and artifact storage
+The default management deployment starts with Terraform execution disabled.
+To enable it, supply an approved Runner digest and use the
+[LocalStack overlay](../config/overlays/localstack/). The published version of
+the [image lock](../config/images.lock.json) records the Runner hold. The
+overlay mounts the explicit target registry and kubeconfig.
 
-Copy [the bootstrap module](../config/terraform/localstack-bootstrap/) and
-its lockfile into a private persistent working directory. Use fresh names for
-the artifact and state buckets and retain the bootstrap state when the
-deployment is active. The bootstrap provider has explicit S3, STS and IAM
-loopback endpoints and the dummy account allowlist.
+Use a Retain StorageClass on the target for Valkey. For Kind with the
+local-path provisioner, apply the supplied [storage class](../config/halter/storage-kind.yaml).
+A deployment that needs online expansion requires an installed capable CSI
+driver and an explicit Retain StorageClass with expansion enabled. Set
+the class name in the EnvironmentClass. The [accepted release](release.md)
+records the separate OpenEBS Rawfile experiment.
 
-```powershell
-$env:AWS_EC2_METADATA_DISABLED = 'true'
+## Configure external LocalStack and enroll a target
+
+Supply a running LocalStack with separate reachable host and Pod endpoints.
+Use the [bootstrap module](../config/terraform/localstack-bootstrap/) and
+its lockfile in a private working directory to create separate artifact and
+state buckets. Keep the bootstrap state private. Run Terraform 1.14.0 with
+the module's fixed provider, loopback S3/STS/IAM endpoint, and dummy
+emulator credentials. Select distinct names for the two buckets and each
+environment's test resource.
+
+```sh
 terraform init -input=false -lockfile=readonly
-terraform plan -out bootstrap.plan -var 'endpoint=http://127.0.0.1:4566' -var "artifact_bucket=$artifactBucket" -var "state_bucket=$stateBucket"
+terraform plan -out bootstrap.plan -var 'endpoint=http://127.0.0.1:4566' \
+  -var "artifact_bucket=$ARTIFACT_BUCKET" -var "state_bucket=$STATE_BUCKET"
 terraform apply bootstrap.plan
 ```
 
-Each installation needs a distinct state bucket or backend key prefix, and each
-managed stack sharing a backend needs its own workspace. The emulator demo's
-module inputs include a fixed bucket name. Allocate distinct resource names
-in each test Class. Preserve the original backend and workspaces for existing
-stacks. Use S3 native locking and path style on the Pod-facing endpoint.
+Copy the [target registry example](../config/examples/targets.example.json)
+to a private directory. Use a least-privilege kubeconfig whose selected API
+route is reachable from the management Pods. Set the registry's cluster and
+context names consistently with the EnvironmentClass and set its
+`incarnationId` to the UID of `kube-system` on the actual target API.
+
+```sh
+kubectl --context "$TARGET" get namespace kube-system -o jsonpath='{.metadata.uid}'
+kubectl --context "$MANAGEMENT" -n platform-system create secret generic kpcp-targets \
+  --from-file=targets.json="$TARGETS_JSON" --from-file=kubeconfig="$TARGET_KUBECONFIG"
+kubectl --context "$MANAGEMENT" -n platform-system create configmap kpcp-artifacts \
+  --from-literal=PCP_ARTIFACT_ENDPOINT="$POD_LOCALSTACK_ENDPOINT" \
+  --from-literal=PCP_ARTIFACT_REGION=us-east-1 \
+  --from-literal=PCP_ARTIFACT_BUCKET="$ARTIFACT_BUCKET"
+kubectl --context "$MANAGEMENT" -n platform-system create secret generic kpcp-localstack \
+  --from-literal=AWS_ACCESS_KEY_ID=000000000000 --from-literal=AWS_SECRET_ACCESS_KEY=test
+kubectl --context "$MANAGEMENT" apply --server-side -k config/overlays/localstack
+kubectl --context "$MANAGEMENT" -n platform-system rollout status deployment/platform-control-plane
+```
+
+Use the verified emulator Pod route consistently in the backend, artifacts
+configuration, execution profile and Terraform inputs. Set environment-specific
+egress for Kubernetes, LocalStack, Git and the required registries. The
+[manager network policy template](../config/manager/networkpolicy.yaml)
+can be adapted to those endpoints and the deployment's actual CNI.
+
+## Supply an EnvironmentClass
+
+In a dedicated tenant namespace, create a `kpcp-backend` ConfigMap from a
+private `backend.hcl` and a `kpcp-localstack` Secret with the same dummy
+emulator credentials. The Class resolves these references in the
+Environment's namespace. Each installation needs a distinct key prefix or
+state bucket, and each managed Stack has its own workspace.
 
 ```hcl
-bucket                       = "your-kpcp-state-bucket"
-key                          = "your-installation/terraform.tfstate"
-region                       = "us-east-1"
-use_lockfile                 = true
-use_path_style               = true
-skip_credentials_validation  = true
-skip_region_validation       = true
-skip_requesting_account_id   = true
-skip_metadata_api_check      = true
+bucket                      = "your-kpcp-state-bucket"
+key                         = "your-installation/terraform.tfstate"
+region                      = "us-east-1"
+use_lockfile                = true
+use_path_style              = true
+skip_credentials_validation = true
+skip_region_validation      = true
+skip_requesting_account_id  = true
+skip_metadata_api_check     = true
 endpoints = {
   s3  = "http://host.docker.internal:4566"
   sts = "http://host.docker.internal:4566"
 }
 ```
 
-In the management cluster, use a dedicated tenant namespace ConfigMap with key
-`backend.hcl` and a separate emulator credential Secret. The Class references
-both objects in the Environment's namespace. Use the
-[API types](../api/v1alpha1/types.go) and [S3 fixture inputs](../test/fixtures/terraform/aws-compatible-basic/)
-to supply the immutable module revision, backend, Runner digest, execution
-profile, target and manual approval policy.
-
-Apply the [CRDs](../config/crd/bases/), [manager namespace](../config/manager/namespace.yaml)
-and [management RBAC](../config/rbac/). Prepare a site-specific copy of the
-[manager deployment](../config/manager/manager.yaml) with the built image
-and the target registry and kubeconfig mounts. Enable execution with
-`PCP_ENABLE_TERRAFORM_EXECUTION=true` in the prepared lab. Set the artifact
-endpoint, region and bucket through `PCP_ARTIFACT_ENDPOINT`,
-`PCP_ARTIFACT_REGION` and `PCP_ARTIFACT_BUCKET` when using a shared store.
-The replicas coordinate through a Leader Lease. Set management and Runner
-egress for the actual Git, emulator, Kubernetes, DNS and provider routes.
-
-## Target and application enrollment
-
-Supply a private target registry through `PCP_TARGETS_FILE` and a trusted
-`PCP_KUBECONFIG` with control-plane-reachable routes. Each identity uses
-`provider: kubernetes`, its account/region, cluster name and actual
-`kube-system` namespace UID. Its connection uses `authMode: kubeconfig-context`,
-an explicit context name, and `endpoint: kubeconfig:<context>`. The Controller
-checks the target identity against the live API before runtime mutation.
-
-For a supplied Kind target, use the [Kind installer](../scripts/install-halter-kind.ps1)
-to build and load the [pinned Halter release](../config/halter/release.json),
-install its CRDs and configure the operator. Use a private work directory.
-Add `-InstallRetainedLocalStorage` for the supplied Kind local-path class.
-
-```powershell
-./scripts/install-halter-kind.ps1 -Cluster $target -Kubeconfig $targetConfig -WorkDirectory $privateDirectory -InstallRetainedLocalStorage
+```sh
+kubectl --context "$MANAGEMENT" -n "$TENANT" create configmap kpcp-backend --from-file=backend.hcl="$BACKEND_HCL"
+kubectl --context "$MANAGEMENT" -n "$TENANT" create secret generic kpcp-localstack \
+  --from-literal=AWS_ACCESS_KEY_ID=000000000000 --from-literal=AWS_SECRET_ACCESS_KEY=test
 ```
 
-Supply scoped target credentials. In a new immutable EnvironmentClass,
-select the reviewed runtime contract.
+Copy the [EnvironmentClass example](../config/examples/environment-class.yaml).
+Set the target UID and route, artifact bucket, owned environment bucket,
+and Retain StorageClass for the site. The example pins the patched Halter
+operator and upstream Valkey operand. Supply your approved Runner image
+in both `executor.image` and `runnerProfile.image`, plus its digest
+in `runnerProfile.imageDigest`. Both Terraform version fields must match
+the binary in that image. Match the Controller artifact configuration and
+keep the image and source identities intact for an existing Class.
 
-```yaml
-spec:
-  dataRetentionPolicy: Retain
-  runtimeProfile:
-    operatorManifestRef: halter/valkey-cluster-operator@015921f26abe77fdb95ee78e5ea1bd452283f51f
-    valkeyImage: ghcr.io/halter/valkey-server:9.1.3@sha256:daca57a01f02742c187801b6e71bae729e1b7f92118a5da045f0f18bfa9eeef8
-    valkeyStorageClass: kpcp-local-retain
-    valkeyStorageSize: 1Gi
+```sh
+kubectl --context "$MANAGEMENT" apply --server-side -f "$ENVIRONMENT_CLASS"
+kubectl --context "$MANAGEMENT" get environmentclass -o wide
 ```
 
-An Environment can select that Class with `spec.valkey.enabled: true`,
-`shards` and `replicas`. The target namespace embeds the Environment UID. KPCP
-creates and prunes the domain CR through ResourceSet ownership. The Halter
-Controller reconciles the workload and storage requirements in the target.
-The supplied [local-path StorageClass](../config/halter/storage-kind.yaml)
-retains PVC/PV data inside the Kind target. With externally installed OpenEBS
-Rawfile CSI, choose an explicit `Retain` StorageClass with expansion enabled
-for deployments that need online resize. The reviewed Rawfile chart, loop
-devices and expansion receipts are recorded in the [historical release](release.md).
+Create a `PlatformEnvironment` selecting the Class. To enable Valkey, set
+`spec.valkey.enabled` with the desired shard and replica counts. Choose enough
+target nodes for the per-shard host anti-affinity. Wait for the saved Plan and
+review its evidence before submitting a matched `ChangeApproval`. The
+Controller and Runner preserve the same ownership and approval workflow.
+[Architecture](architecture.md)
 
 ## Recovery of an uncertain deletion
 
-When the InfraStack reports `RecoveryRequired`, review the original run, job,
-saved plan and durable evidence. Request normal Environment deletion first. On
-the owned InfraStack, annotate the exact uncertain Apply Run UID. An optional
-nonce after the slash explicitly requests another observation after a failure
-or expiry. The annotation alone authorizes observation.
+When the InfraStack reports `RecoveryRequired`, review the original run,
+Job, saved plan and durable evidence. Request normal Environment deletion
+first. On the owned InfraStack, annotate the exact uncertain Apply Run UID.
+An optional nonce after the slash requests another observation after a
+failure or expiry. The annotation authorizes observation.
 
-```powershell
-kubectl --kubeconfig $management --context $context -n $namespace annotate infrastack $stack "platform.example.io/recovery-request=$uncertainApplyUID/first"
+```sh
+kubectl --context "$MANAGEMENT" -n "$TENANT" annotate infrastack "$STACK" \
+  "platform.example.io/recovery-request=$UNCERTAIN_APPLY_UID/first"
 ```
 
-Review the new Recovery Plan and submit its exact ChangeApproval through the
-standard endpoint or Kubernetes API. A NoChange recovery still has a saved
-plan and independent approval. The Runner rechecks backend lineage, serial,
-workspace, immutable report and the supported inventory. An inconsistent
-snapshot, unavailable old Job, untracked resource or replaced execution
-identity leaves finalizers in place. The supported path closes deletion of
-tracked AWS-compatible S3 bucket infrastructure. Existing evidence without a
-state observation is held for manual review. A legacy Class Mode Stack keeps
-its existing Runner name and role binding when the Controller upgrades.
-A missing, foreign-owned or mismatched legacy Runner identity requires
-operator investigation. Verify the recorded account and its ownership before
-changing a recovery environment. Take account of the execution
-incarnation during recovery. After an emulator state-loss incident, leave
-the old Controller stopped and reconcile inventory through read-only APIs and
-sealed historical records. A new empty emulator account supplies no proof
-of an old Terraform transaction. Fresh Recovery in the new environment uses
-new Jobs, backend keys, state lineages and approvals.
+Review the Recovery Plan and submit its exact ChangeApproval. A
+NoChange recovery also requires a saved plan and independent approval.
+The Runner rechecks backend lineage, serial, workspace, immutable report
+and the supported S3 inventory. An inconsistent snapshot, unverifiable old
+Job, unexpected resource or replaced identity keeps finalizers in place.
 
-Use normal runtime prune and approved Terraform Destroy before removing
-management resources. Archive required state and evidence, then empty only
-the installation's verified artifact/state bucket data and destroy the two
-bootstrap buckets using the retained Terraform state. The bootstrap has no
-emulator lifecycle resource. [Architecture](architecture.md) · [Guarded smoke](development.md#guarded-smoke)
+After emulator state loss, stop the old execution path and reconcile the
+inventory through read-only APIs and sealed records. Preserve retained
+state, workspaces and the original execution identity for existing stacks.
+New environments need their own backend keys, runs, state lineages and
+approvals.
+
+Use normal application pruning and approved Terraform Destroy before
+retiring management resources. Review retained storage by UID. Archive
+the required state and evidence, then retire verified owned bootstrap
+resources using the retained Terraform state. LocalStack remains external.

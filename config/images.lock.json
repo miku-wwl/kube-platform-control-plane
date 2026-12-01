@@ -1,0 +1,10 @@
+{
+  "version": "0.3.1",
+  "sourceRevision": "3ca4297b098142a405cd4a46a29ee0db86e216ce",
+  "platform": "linux/amd64",
+  "images": {
+    "controller": "ghcr.io/miku-wwl/kpcp-controller@sha256:9a9706b35983f1fc8ccf691ffaed5626d1ad44a6217eb01fd96f3b60623822f6",
+    "runner": null,
+    "halter": "ghcr.io/miku-wwl/kpcp-halter@sha256:d0c29f299fbad82ebb7bbfff48de338fade9b16ec32ea1cd7a5cbb960b96ff8b"
+  }
+}

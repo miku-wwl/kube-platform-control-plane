@@ -84,7 +84,7 @@ by another manager can still produce a conflict.
 
 Halter reconciles `cache.halter.io/v1alpha1` ValkeyCluster workloads,
 including slot placement, replication, rollout and storage. The deployment
-pins upstream v0.0.50 and a Valkey image digest. The compatibility patch
+pins upstream v0.0.50, the patched Operator image and a Valkey image digest. The compatibility patch
 publishes `KPCPReady` for the current generation after topology, slots and
 rollout settle. It checks the live role before replacing a replicated primary
 and waits for a healthy handoff.

@@ -31,6 +31,38 @@ to `127.0.0.1:8090` and Vite to `127.0.0.1:5173`. Set
 `AI_PROVIDER=deterministic` for local drafting.
 [API write boundaries](architecture.md#api-write-boundaries)
 
+## Container release
+
+The [image workflow](../.github/workflows/container-images.yml) builds
+Linux amd64 images for relevant pull requests and for manual verification.
+SemVer release builds use an annotated `images/vMAJOR.MINOR.PATCH` source
+tag on a commit reachable from `main`. The workflow publishes the exact
+tested image with the SemVer and full commit tags. It checks for existing
+tags before pushing and attaches signed provenance and an SPDX SBOM.
+Grype blocks Critical findings. Review the remaining severity levels in
+the retained scan artifacts.
+
+The [release inputs](../config/halter/release.json) identify the upstream
+commit, compatibility patch, reviewed exporter and original Valkey
+operand. The build also verifies the Go security dependency patch and
+regenerates the checked-in deployment bundle from upstream.
+
+Use the observed published digests to update the image lock, deployment and
+EnvironmentClass. Run [Declarative deployment](../.github/workflows/deployment.yml)
+on the pinned manifests before tagging the deployable version. That workflow
+renders the three configurations, pulls the images anonymously and tests
+them against separate temporary Kubernetes APIs on a GitHub-hosted runner.
+GHCR initially makes new packages private. Package owners set
+public visibility once, then verify anonymous access.
+[GitHub package visibility](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility#configuring-visibility-of-packages-for-your-personal-account)
+
+The Runner keeps an unpacked AWS 5.100.0 filesystem mirror. Build verification
+checks the upstream archive against the committed lockfile. The offline
+nonroot smoke checks that Terraform 1.14.0 links the read-only mirror into
+each workspace and loads the provider with the lockfile held read-only.
+The original Executor, source bundles and state evidence contracts still
+govern approved runs.
+
 ## Regression coverage
 
 | Path | Coverage |

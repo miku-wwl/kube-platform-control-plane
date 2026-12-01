@@ -1,0 +1,41 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../manager
+patches:
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: platform-control-plane
+        namespace: platform-system
+      spec:
+        template:
+          spec:
+            securityContext:
+              fsGroup: 65532
+            containers:
+              - name: manager
+                envFrom:
+                  - configMapRef:
+                      name: kpcp-artifacts
+                  - secretRef:
+                      name: kpcp-localstack
+                env:
+                  - name: AWS_EC2_METADATA_DISABLED
+                    value: "true"
+                  - name: PCP_ENABLE_TERRAFORM_EXECUTION
+                    value: "true"
+                  - name: PCP_TARGETS_FILE
+                    value: /etc/kpcp/targets/targets.json
+                  - name: PCP_KUBECONFIG
+                    value: /etc/kpcp/targets/kubeconfig
+                volumeMounts:
+                  - name: targets
+                    mountPath: /etc/kpcp/targets
+                    readOnly: true
+            volumes:
+              - name: targets
+                secret:
+                  secretName: kpcp-targets
+                  defaultMode: 0440

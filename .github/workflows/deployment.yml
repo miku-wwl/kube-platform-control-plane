@@ -1,0 +1,206 @@
+name: Declarative deployment
+
+on:
+  pull_request:
+    paths: ['config/**', '.github/workflows/deployment.yml']
+  push:
+    branches: [main]
+    paths: ['config/**', '.github/workflows/deployment.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    name: Verify deployment pins
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Render management, LocalStack overlay and target
+        run: |
+          jq -e '
+            .platform == "linux/amd64" and (.sourceRevision | test("^[0-9a-f]{40}$"))
+            and (.images | keys == ["controller", "halter", "runner"])
+          ' config/images.lock.json
+          for component in controller runner halter; do
+            image=$(jq -r --arg c "$component" '.images[$c]' config/images.lock.json)
+            if [[ "$component" == runner && "$image" == null ]]; then continue; fi
+            [[ "$image" =~ ^ghcr.io/miku-wwl/kpcp-$component@sha256:[0-9a-f]{64}$ ]]
+          done
+          kubectl kustomize config > "$RUNNER_TEMP/management.yaml"
+          kubectl kustomize config/overlays/localstack > "$RUNNER_TEMP/localstack.yaml"
+          kubectl kustomize config/halter > "$RUNNER_TEMP/target.yaml"
+          controller=$(jq -er .images.controller config/images.lock.json)
+          halter=$(jq -er .images.halter config/images.lock.json)
+          grep -Eq "^[[:space:]]+image: $controller$" "$RUNNER_TEMP/management.yaml"
+          grep -Eq "^[[:space:]]+image: $controller$" "$RUNNER_TEMP/localstack.yaml"
+          grep -Eq "^[[:space:]]+image: $halter$" "$RUNNER_TEMP/target.yaml"
+
+      - name: Verify the example EnvironmentClass binds the same release
+        run: |
+          ruby -ryaml -rjson -e '
+            lock = JSON.parse(File.read("config/images.lock.json"))
+            pins = JSON.parse(File.read("config/halter/release.json"))
+            spec = YAML.load_file("config/examples/environment-class.yaml").fetch("spec")
+            images = lock.fetch("images")
+            runner = spec.fetch("runnerProfile")
+            runtime = spec.fetch("runtimeProfile")
+            runner_image = images["runner"] || "APPROVED_RUNNER_IMAGE_AT_DIGEST"
+            runner_digest = images["runner"]&.split("@")&.last || "APPROVED_RUNNER_SHA256"
+            abort "EnvironmentClass pin mismatch" unless
+              spec.fetch("version") == lock.fetch("version") &&
+              spec.dig("source", "revision") == lock.fetch("sourceRevision") &&
+              spec.dig("executor", "image") == runner_image &&
+              spec.dig("executor", "terraformVersion") == "1.14.0" &&
+              runner.fetch("image") == runner_image &&
+              runner.fetch("imageDigest") == runner_digest &&
+              runner.fetch("terraformVersion") == "1.14.0" &&
+              runtime.fetch("operatorImage") == images.fetch("halter") &&
+              runtime.fetch("operatorImageDigest") == images.fetch("halter").split("@").last &&
+              runtime.fetch("operatorManifestRef") == "halter/valkey-cluster-operator@" + pins.fetch("revision") &&
+              runtime.fetch("valkeyImage") == pins.fetch("operandImage") &&
+              spec.fetch("dataRetentionPolicy") == "Retain" &&
+              spec.fetch("approvalPolicy") == "Manual"
+          '
+
+  smoke:
+    name: Smoke test published components
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'miku-wwl/kube-platform-control-plane'
+    needs: render
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      attestations: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Pull anonymously and verify provenance and image labels
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          export DOCKER_CONFIG=$(mktemp -d)
+          version=$(jq -er .version config/images.lock.json)
+          revision=$(jq -er .sourceRevision config/images.lock.json)
+          for component in controller runner halter; do
+            image=$(jq -r --arg c "$component" '.images[$c]' config/images.lock.json)
+            if [[ "$component" == runner && "$image" == null ]]; then
+              echo 'Runner: publication held by the security gate.' >> "$GITHUB_STEP_SUMMARY"
+              continue
+            fi
+            docker pull --platform linux/amd64 "$image"
+            docker image inspect "$image" | jq -e --arg version "$version" --arg revision "$revision" \
+              --arg repo "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" --arg component "$component" '
+              .[0] | (.Os == "linux" and .Architecture == "amd64")
+              and (.Config.Entrypoint == ({
+                controller:["/platform-control-plane"], runner:["/usr/local/bin/terraform-runner"], halter:["/manager"]
+              }[$component]))
+              and (.Config.Labels["org.opencontainers.image.revision"] == $revision)
+              and (.Config.Labels["org.opencontainers.image.source"] == $repo)
+              and (.Config.Labels["org.opencontainers.image.version"] == $version)
+            '
+            for predicate in https://slsa.dev/provenance/v1 https://spdx.dev/Document/v2.3; do
+              gh attestation verify "oci://$image" --repo "$GITHUB_REPOSITORY" --source-digest "$revision" \
+                --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/build-images.yml" --predicate-type "$predicate"
+            done
+          done
+          halter=$(jq -er .images.halter config/images.lock.json)
+          docker image inspect "$halter" | jq -e --slurpfile pins config/halter/release.json '
+            .[0].Config.Labels as $labels | $pins[0] as $release
+            | $labels["io.kpcp.upstream.release"] == $release.tag
+            and $labels["io.kpcp.upstream.revision"] == $release.revision
+            and $labels["io.kpcp.halter.patch.sha256"] == $release.patchSHA256
+            and $labels["io.kpcp.halter.bundle.sha256"] == $release.bundleSHA256
+            and $labels["io.kpcp.halter.dependencies.sha256"] == $release.dependencyPatchSHA256
+          '
+
+      - name: Deploy to two isolated Kubernetes APIs
+        run: |
+          cli="$RUNNER_TEMP/k3d"
+          curl -fsSL --retry 3 https://github.com/k3d-io/k3d/releases/download/v5.9.0/k3d-linux-amd64 -o "$cli"
+          echo "06d8f25bc3a971c4eb29e0ff08429b180402db0f4dec838c9eac427e296800a0  $cli" | sha256sum --check
+          chmod +x "$cli"
+          k3s=ghcr.io/k3s-io/k3s:v1.36.6-k3s1@sha256:88d3fac10eb4a429d3c5275f4868fe4b13620f6bbca5bdb5dca0627ac76ae2a0
+          trap '"$cli" cluster delete kpcp-management kpcp-target' EXIT
+          for name in kpcp-management kpcp-target; do
+            "$cli" cluster create "$name" --image "$k3s" --agents 0 --servers 1 --no-lb \
+              --kubeconfig-update-default=false --kubeconfig-switch-context=false --wait --timeout 100s \
+              --k3s-arg '--disable=traefik@server:0' --k3s-arg '--disable=servicelb@server:0'
+            "$cli" kubeconfig get "$name" > "$RUNNER_TEMP/$name.kubeconfig"
+          done
+          management() { kubectl --kubeconfig "$RUNNER_TEMP/kpcp-management.kubeconfig" "$@"; }
+          target() { kubectl --kubeconfig "$RUNNER_TEMP/kpcp-target.kubeconfig" "$@"; }
+          check_image() {
+            local context=$1 namespace=$2 selector=$3 image=$4
+            "$context" -n "$namespace" get pod -l "$selector" -o json | jq -e --arg image "$image" '
+              ($image | split("@") | last) as $digest
+              | .items | length > 0 and all(.[];
+                  any(.spec.containers[]; .image == $image) and
+                  any(.status.containerStatuses[]; .imageID == $digest or (.imageID | endswith("@" + $digest))))
+            '
+          }
+
+          management apply --server-side -k config
+          target apply --server-side -k config/halter
+          target apply -f config/halter/storage-kind.yaml
+          target wait --for=condition=Established crd/valkeyclusters.cache.halter.io --timeout=90s
+          management wait --for=condition=Established crd/environmentclasses.platform.example.io --timeout=90s
+          management -n platform-system rollout status deployment/platform-control-plane --timeout=180s
+          target -n valkey-cluster-operator-system rollout status deployment/valkey-cluster-operator-controller-manager --timeout=180s
+          target_uid=$(target get namespace kube-system -o jsonpath='{.metadata.uid}')
+          sed "s/TARGET_KUBE_SYSTEM_UID/$target_uid/g" config/examples/environment-class.yaml |
+            management apply --server-side --dry-run=server -f -
+
+          check_image management platform-system app.kubernetes.io/name=platform-control-plane \
+            "$(jq -er .images.controller config/images.lock.json)"
+          check_image target valkey-cluster-operator-system control-plane=controller-manager \
+            "$(jq -er .images.halter config/images.lock.json)"
+
+          runner=$(jq -r .images.runner config/images.lock.json)
+          if [[ "$runner" != null ]]; then
+            management -n platform-system run runner-version --image="$runner" --restart=Never \
+              --image-pull-policy=Always --overrides='{"spec":{"automountServiceAccountToken":false,"securityContext":{"runAsUser":1000}}}' \
+              --command -- /bin/sh -ec 'test -x /usr/local/bin/terraform-runner; terraform version -json'
+            management -n platform-system wait --for=jsonpath='{.status.phase}'=Succeeded pod/runner-version --timeout=180s
+            management -n platform-system logs runner-version | jq -e '.terraform_version == "1.14.0"'
+            check_image management platform-system run=runner-version "$runner"
+            echo 'Runner: digest and Terraform 1.14.0 confirmed in Kubernetes.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+          operand=$(jq -er .operandImage config/halter/release.json)
+          target create namespace kpcp-valkey-smoke
+          target apply -f - <<EOF
+          apiVersion: cache.halter.io/v1alpha1
+          kind: ValkeyCluster
+          metadata:
+            name: smoke
+            namespace: kpcp-valkey-smoke
+          spec:
+            shards: 3
+            replicas: 0
+            image: $operand
+            storage:
+              storageClassName: kpcp-local-retain
+              accessModes: [ReadWriteOnce]
+              resources:
+                requests:
+                  storage: 128Mi
+          EOF
+          if ! target -n kpcp-valkey-smoke wait --for=condition=KPCPReady valkeycluster/smoke --timeout=300s; then
+            target -n kpcp-valkey-smoke get pods,pvc
+            target -n kpcp-valkey-smoke get valkeycluster/smoke -o json | jq '.status.conditions'
+            target -n valkey-cluster-operator-system logs deployment/valkey-cluster-operator-controller-manager --tail=60
+            exit 1
+          fi
+          target -n kpcp-valkey-smoke get valkeycluster/smoke -o json | jq -e '
+            .metadata.generation as $generation
+            | [.status.conditions[] | select(.type=="KPCPReady")]
+            | length == 1 and .[0].status=="True" and .[0].reason=="Converged"
+            and .[0].observedGeneration==$generation
+          '
+          echo 'Controller and Halter: public digest pulls, both deployments and current-generation KPCPReady passed.' >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,58 @@
+apiVersion: platform.example.io/v1alpha1
+kind: EnvironmentClass
+metadata:
+  name: localstack-halter-v0-3-1
+spec:
+  version: "0.3.1"
+  source:
+    url: https://github.com/miku-wwl/kube-platform-control-plane.git
+    revision: 3ca4297b098142a405cd4a46a29ee0db86e216ce
+    path: test/fixtures/terraform/aws-compatible-basic
+  backend:
+    type: s3
+    configRef:
+      name: kpcp-backend
+    authRef:
+      serviceAccountName: kpcp-runner
+    lockTimeout: 60s
+  executor:
+    image: APPROVED_RUNNER_IMAGE_AT_DIGEST
+    terraformVersion: "1.14.0"
+    workDir: /workspace/terraform
+  runnerProfile:
+    serviceAccountName: kpcp-runner
+    image: APPROVED_RUNNER_IMAGE_AT_DIGEST
+    imageDigest: APPROVED_RUNNER_SHA256
+    terraformVersion: "1.14.0"
+  target:
+    provider: kubernetes
+    clusterName: kind-target
+    account: local
+    region: local
+    incarnationID: TARGET_KUBE_SYSTEM_UID
+    connectionProfileRef: kubeconfig:kind-target
+  runtimeProfile:
+    operatorImage: ghcr.io/miku-wwl/kpcp-halter@sha256:d0c29f299fbad82ebb7bbfff48de338fade9b16ec32ea1cd7a5cbb960b96ff8b
+    operatorImageDigest: sha256:d0c29f299fbad82ebb7bbfff48de338fade9b16ec32ea1cd7a5cbb960b96ff8b
+    operatorManifestRef: halter/valkey-cluster-operator@015921f26abe77fdb95ee78e5ea1bd452283f51f
+    valkeyImage: ghcr.io/halter/valkey-server:9.1.3@sha256:daca57a01f02742c187801b6e71bae729e1b7f92118a5da045f0f18bfa9eeef8
+    valkeyStorageClass: kpcp-local-retain
+    valkeyStorageSize: 1Gi
+  dataRetentionPolicy: Retain
+  approvalPolicy: Manual
+  executionProfile:
+    mode: emulator
+    s3Endpoint: http://host.docker.internal:4566
+    stsEndpoint: http://host.docker.internal:4566
+    region: us-east-1
+    accountID: "000000000000"
+    artifactBucket: REPLACE_WITH_ARTIFACT_BUCKET
+    credentialsSecretRef:
+      name: kpcp-localstack
+  inputs:
+    bucket_name: REPLACE_WITH_ENVIRONMENT_BUCKET
+    s3_endpoint: http://host.docker.internal:4566
+    sts_endpoint: http://host.docker.internal:4566
+    target_cluster_name: kind-target
+    target_endpoint: kubeconfig:kind-target
+    target_incarnation_id: TARGET_KUBE_SYSTEM_UID

@@ -1,0 +1,17 @@
+[
+  {
+    "identity": {
+      "provider": "kubernetes",
+      "accountId": "local",
+      "region": "local",
+      "clusterName": "kind-target",
+      "incarnationId": "TARGET_KUBE_SYSTEM_UID"
+    },
+    "connection": {
+      "authMode": "kubeconfig-context",
+      "networkRouteProfile": "kubeconfig",
+      "kubeContext": "kind-target",
+      "endpoint": "kubeconfig:kind-target"
+    }
+  }
+]
