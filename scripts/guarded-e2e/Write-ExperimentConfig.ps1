@@ -30,15 +30,11 @@ $images = Read-KpcpJson (Join-Path $plan.run 'images/images.json')
 $settings = [ordered]@{ Context="kind-$($plan.management)"; SecondContext="kind-$($plan.target)"
     Kubeconfig=$hostConfig; ControllerKubeconfig=$podConfig; ControllerImage=$images.images.controller
     RunnerImage=$images.images.runner; HostEndpoint=$HostEndpoint
-    PodEndpoint='http://host.docker.internal:4566'; SourceURL="http://fixture.$gitNamespace.svc.cluster.local:8080/fixture.git"
+    PodEndpoint='http://host.docker.internal:14566'; TransportScopeFile=$plan.scope; FinalSafetyFaultFile=$plan.fault
+    SourceURL="http://fixture.$gitNamespace.svc.cluster.local:8080/fixture.git"
     SourceRevision=$plan.source; FinalSafetyPartialRevision=$plan.partial; FinalSafetySourceRevision=$plan.alternate
     FinalSafetyRunnerImage=$alternateRunner; FinalSafetyForeignJobImage=$gitImage
     FinalSafetyGitNamespace=$gitNamespace; FinalSafetyOwnerID=$plan.owner
-}
-if ($plan.lane -in 'Core','Recovery','Halter') {
-    $settings.PodEndpoint='http://host.docker.internal:14566'
-    $settings.TransportScopeFile=$plan.scope
-    $settings.FinalSafetyFaultFile=$plan.fault
 }
 if ($plan.lane -eq 'Core') { $settings.TimeoutSeconds=4200 }
 if ($plan.lane -eq 'Halter') {

@@ -23,8 +23,6 @@ Invoke-KpcpGuardedMutation -Name 'prepare-offline-probe' -Action {
         Copy-Item -LiteralPath (Join-Path $plan.infra "pod-probe/$file") -Destination $probeDirectory
     }
     $env:GOPROXY='off'; $env:GOSUMDB='off'; $env:GOTOOLCHAIN='local'
-    if (Test-Path -LiteralPath 'D:\DevCache\go-mod') { $env:GOMODCACHE='D:\DevCache\go-mod' }
-    if (Test-Path -LiteralPath 'D:\DevCache\go-build') { $env:GOCACHE='D:\DevCache\go-build' }
     $env:GOOS='linux'; $env:GOARCH='amd64'; $env:CGO_ENABLED='0'
     go.exe -C $probeDirectory build -mod=readonly -trimpath -ldflags '-s -w' -o probe .
     Check-Native 'Offline route probe build'

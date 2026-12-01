@@ -1,5 +1,6 @@
 .git
 artifacts/e2e
+docs
 tmp
 web/node_modules
 web/dist

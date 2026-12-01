@@ -2,7 +2,7 @@
 
 Reviewed upstream Git history and pinned source snapshots available on
 2026-11-30 NZDT. Application experiments and remaining gaps are tracked in the
-[final engineering acceptance report](KPCP-continuation-acceptance.md).
+[engineering acceptance](release.md).
 
 ## Valkey Cluster Operator
 

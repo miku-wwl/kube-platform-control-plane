@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import re
 import sys
 from pathlib import Path
@@ -16,17 +17,15 @@ LINK = re.compile(
 )
 FENCE = re.compile(r"^\s*(```+|~~~+)")
 INLINE_CODE = re.compile(r"(`+).*?\1", re.DOTALL)
-IGNORED_DIRS = {".git", "node_modules", "vendor", "dist", "build"}
+IGNORED_DIRS = {".git", "node_modules", "vendor", "dist", "build", "tmp"}
 
 
 def markdown_files(root: Path) -> list[Path]:
-    return sorted(
-        path
-        for path in root.rglob("*")
-        if path.is_file()
-        and path.suffix.lower() in {".md", ".markdown"}
-        and not any(part in IGNORED_DIRS for part in path.relative_to(root).parts)
-    )
+    result = []
+    for parent, directories, files in os.walk(root):
+        directories[:] = [name for name in directories if name not in IGNORED_DIRS]
+        result.extend(Path(parent, name) for name in files if Path(name).suffix.lower() in {".md", ".markdown"})
+    return sorted(result)
 
 
 def without_fenced_code(content: str) -> str:

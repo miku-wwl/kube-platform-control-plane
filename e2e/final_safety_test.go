@@ -31,49 +31,42 @@ import (
 // storage and fixed runner/source. Each attack gets a separately owned stack;
 // none changes a shared cluster setting or removes a business finalizer.
 type finalSafetyHarness struct {
-	environments       map[string]*platform.PlatformEnvironment
-	ctx                context.Context
-	kube               client.Client
-	storage            *s3.Client
-	store              *artifacts.Store
-	cfg                configuration
-	namespace          string
-	template           platform.InfraStack
-	stop, start        func(*testing.T)
-	restart            func(string)
-	clean              bool
-	remaining          map[string]bool
-	controllerLog      string
-	logs               kubernetes.Interface
-	observeContextPlan func(*testing.T)
+	environments  map[string]*platform.PlatformEnvironment
+	ctx           context.Context
+	kube          client.Client
+	storage       *s3.Client
+	store         *artifacts.Store
+	cfg           configuration
+	namespace     string
+	template      platform.InfraStack
+	stop, start   func(*testing.T)
+	restart       func(string)
+	clean         bool
+	remaining     map[string]bool
+	controllerLog string
+	logs          kubernetes.Interface
 }
 
 func runFinalSafety(t *testing.T, ctx context.Context, kube client.Client, storage *s3.Client, store *artifacts.Store, cfg configuration, namespace string, template platform.InfraStack, controllerLog string, stop, start func(*testing.T), restart func(string)) bool {
 	h := &finalSafetyHarness{ctx: ctx, kube: kube, storage: storage, store: store, cfg: cfg, namespace: namespace, template: template, controllerLog: controllerLog, stop: stop, start: start, restart: restart, clean: true, remaining: map[string]bool{}}
-	selected := os.Getenv("KPCP_FINAL_GATE")
-	if selected != "" && selected != "A" && selected != "B" && selected != "E" && selected != "F" && selected != "EF" {
-		t.Fatal("KPCP_FINAL_GATE must be A, B, E, F, EF or empty for all")
+	for _, check := range []struct {
+		name string
+		run  func(*testing.T)
+	}{
+		{"A_ContextDrift", h.contextDrift},
+		{"B_TerminalIdentity", h.terminalIdentity},
+		{"B_PartialUpload", h.partialUpload},
+		{"B_SnapshotDrift", h.snapshotDrift},
+		{"E_WrongAccount", h.wrongAccount},
+		{"E_GitOutage", h.gitOutage},
+		{"E_ForeignJob", h.foreignJob},
+	} {
+		requireGuardedTestBoundary(t)
+		t.Run(check.name, check.run)
 	}
-	h.group(t, selected, "A", "A_ContextDrift", h.contextDrift)
-	h.group(t, selected, "B", "B_TerminalIdentity", h.terminalIdentity)
-	h.group(t, selected, "B", "B_PartialUpload", h.partialUpload)
-	h.group(t, selected, "B", "B_SnapshotDrift", h.snapshotDrift)
-	h.group(t, selected, "E", "E_WrongAccount", h.wrongAccount)
-	h.group(t, selected, "E", "E_GitOutage", h.gitOutage)
-	h.group(t, selected, "E", "E_ForeignJob", h.foreignJob)
-	if os.Getenv("KPCP_ACCEPTED_RECOVERY") == "1" {
-		t.Log("Recovery cases are covered by the admitted separate run with identical Controller and Runner manifests")
-	} else {
-		h.group(t, selected, "F", "F01_PartialDestroyApply", h.partialDestroy)
-		h.group(t, selected, "F", "F02_F03_MissingDestroyTerminal", h.missingDestroy)
-		h.group(t, selected, "E", "E04_AmbiguousApply", h.ambiguousApply)
-		h.group(t, selected, "E", "E05_PartialApply", h.partialApply)
-		h.group(t, selected, "F", "F04_RecoveryAndCleanup", h.recoverEnvironments)
-	}
-	h.group(t, selected, "F", "F_ApplySucceededBeforeConvergence", h.deleteBeforeConvergence)
-	if selected == "" {
-		h.group(t, selected, "F", "InfrastructureUpdate", h.updateInfrastructure)
-	}
+	h.runRecoveryCases(t)
+	requireGuardedTestBoundary(t)
+	t.Run("InfrastructureUpdate", h.updateInfrastructure)
 	if len(h.remaining) > 0 {
 		recordGateEvidence(t, namespace, "final-safety-retained", h.remaining)
 	}
@@ -325,16 +318,6 @@ func (h *finalSafetyHarness) snapshotDrift(t *testing.T) {
 	}
 }
 
-func (h *finalSafetyHarness) group(t *testing.T, selected, gate, name string, run func(*testing.T)) {
-	requireGuardedTestBoundary(t)
-	t.Run(name, func(t *testing.T) {
-		if selected != "" && selected != gate && !(selected == "EF" && (gate == "E" || gate == "F")) {
-			t.Skip("explicit KPCP_FINAL_GATE selection")
-		}
-		run(t)
-	})
-}
-
 func (h *finalSafetyHarness) await(t *testing.T, description string, check func() (bool, error)) {
 	t.Helper()
 	deadline := time.NewTimer(3 * time.Minute)
@@ -574,9 +557,6 @@ func (h *finalSafetyHarness) contextDrift(t *testing.T) {
 			time.Sleep(2 * time.Second)
 			h.noApply(t, stack, "old-approval-blocked")
 			recordGateEvidence(t, h.namespace, "a-"+field+"-context", map[string]any{"before": before, "after": stack, "savedPlan": plan, "oldApproval": approval, "immutableAdmissionRejection": admissionRejection})
-			if h.observeContextPlan != nil {
-				h.observeContextPlan(t)
-			}
 			h.removeUnapplied(t, stack)
 		})
 	}

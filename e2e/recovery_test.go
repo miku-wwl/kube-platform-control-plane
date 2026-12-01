@@ -243,14 +243,27 @@ func (h *finalSafetyHarness) removeRecoveryClass(t *testing.T, env *platform.Pla
 	})
 }
 
+func (h *finalSafetyHarness) runRecoveryCases(t *testing.T) {
+	t.Helper()
+	for _, check := range []struct {
+		name string
+		run  func(*testing.T)
+	}{
+		{"F01_PartialDestroyApply", h.partialDestroy},
+		{"F02_F03_MissingDestroyTerminal", h.missingDestroy},
+		{"E04_AmbiguousApply", h.ambiguousApply},
+		{"E05_PartialApply", h.partialApply},
+		{"F04_RecoveryAndCleanup", h.recoverEnvironments},
+		{"F_ApplySucceededBeforeConvergence", h.deleteBeforeConvergence},
+	} {
+		requireGuardedTestBoundary(t)
+		t.Run(check.name, check.run)
+	}
+}
+
 func runRecoveryOnly(t *testing.T, h *finalSafetyHarness, class *platform.EnvironmentClass) bool {
 	t.Helper()
-	h.group(t, "EF", "F", "F01_PartialDestroyApply", h.partialDestroy)
-	h.group(t, "EF", "F", "F02_F03_MissingDestroyTerminal", h.missingDestroy)
-	h.group(t, "EF", "E", "E04_AmbiguousApply", h.ambiguousApply)
-	h.group(t, "EF", "E", "E05_PartialApply", h.partialApply)
-	h.group(t, "EF", "F", "F04_RecoveryAndCleanup", h.recoverEnvironments)
-	h.group(t, "EF", "F", "F_ApplySucceededBeforeConvergence", h.deleteBeforeConvergence)
+	h.runRecoveryCases(t)
 	if t.Failed() || !h.clean || len(h.remaining) > 0 {
 		return false
 	}

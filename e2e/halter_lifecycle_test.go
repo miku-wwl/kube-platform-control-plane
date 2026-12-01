@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -22,14 +21,13 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-func (l halterLab) proveApplicationIsolation(t *testing.T, class *platform.EnvironmentClass, original corev1.Pod, fixtureName string) {
+func (l halterLab) proveApplicationIsolation(t *testing.T, class *platform.EnvironmentClass, original corev1.Pod) {
 	t.Helper()
 	h := l.h
 	shadowClass := class.DeepCopy()
-	suffix := strings.TrimPrefix(fixtureName, "cache-")
-	shadowClass.ObjectMeta = metav1.ObjectMeta{Name: h.namespace + "-halter-" + suffix}
+	shadowClass.ObjectMeta = metav1.ObjectMeta{Name: h.namespace + "-halter-isolated"}
 	shadowClass.Status = platform.EnvironmentClassStatus{}
-	shadowClass.Spec.Inputs["bucket_name"] = h.namespace + "-halter-" + suffix + "-cloud"
+	shadowClass.Spec.Inputs["bucket_name"] = h.namespace + "-halter-isolated-cloud"
 	if err := h.kube.Create(h.ctx, shadowClass); err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +36,7 @@ func (l halterLab) proveApplicationIsolation(t *testing.T, class *platform.Envir
 		return err == nil && meta.IsStatusConditionTrue(shadowClass.Status.Conditions, "Ready"), err
 	})
 	shadow := &platform.PlatformEnvironment{
-		ObjectMeta: metav1.ObjectMeta{Name: fixtureName, Namespace: h.namespace},
+		ObjectMeta: metav1.ObjectMeta{Name: "cache-isolated", Namespace: h.namespace},
 		Spec: platform.PlatformEnvironmentSpec{
 			ClassRef: &corev1.LocalObjectReference{Name: shadowClass.Name},
 			Capacity: platform.CapacitySpec{NodeCount: 1},
@@ -298,12 +296,9 @@ func (l halterLab) holdApplicationDeletion(t *testing.T, stack *platform.InfraSt
 	if err := updateHalterDeletionHold(l.h.ctx, l.target, l.app, appUID, true); err != nil {
 		t.Fatal(err)
 	}
-	held := true
 	t.Cleanup(func() {
-		if held {
-			if err := clearHalterDeletionHold(l.target, l.app, appUID); err != nil {
-				t.Error(err)
-			}
+		if err := clearHalterDeletionHold(l.target, l.app, appUID); err != nil {
+			t.Error(err)
 		}
 	})
 	if err := l.h.kube.Delete(l.h.ctx, l.environment, client.Preconditions{UID: &l.environment.UID}); err != nil {
@@ -333,5 +328,4 @@ func (l halterLab) holdApplicationDeletion(t *testing.T, stack *platform.InfraSt
 	if err := updateHalterDeletionHold(l.h.ctx, l.target, l.app, appUID, false); err != nil {
 		t.Fatal(err)
 	}
-	held = false
 }

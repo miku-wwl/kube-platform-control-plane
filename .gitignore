@@ -8,6 +8,7 @@ tmp/
 *.tfplan
 *.plan
 plan.binary
+*-plan.binary
 *.test
 *.exe
 /bin/
@@ -33,5 +34,7 @@ coverage.html
 *.vhdx
 *.oci.tar
 *.oci.tar.gz
+__pycache__/
+*.pyc
 /scripts/guarded-e2e/infrastructure/host-profile.local.json
 /scripts/guarded-e2e/infrastructure/guard/

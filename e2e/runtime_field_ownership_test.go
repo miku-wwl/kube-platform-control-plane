@@ -49,7 +49,8 @@ func TestRuntimeFieldOwnership(t *testing.T) {
 	nsName := fmt.Sprintf("kpcp-runtime-%d", time.Now().UnixNano())
 	namespaces := kube.Resource(schema.GroupVersionResource{Version: "v1", Resource: "namespaces"})
 	ns, err := namespaces.Create(ctx, &unstructured.Unstructured{Object: map[string]any{
-		"apiVersion": "v1", "kind": "Namespace", "metadata": map[string]any{"name": nsName},
+		"apiVersion": "v1", "kind": "Namespace",
+		"metadata": map[string]any{"name": nsName, "labels": map[string]string{"platform.example.io/e2e": nsName}},
 	}}, metav1.CreateOptions{})
 	if err != nil {
 		t.Fatal(err)

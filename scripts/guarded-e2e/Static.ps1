@@ -7,28 +7,10 @@ $env:KPCP_TEST_LOCALSTACK_ENDPOINT=''
 $env:KPCP_DEEPSEEK_LIVE=''
 $env:GOTOOLCHAIN='local'
 $env:GOPROXY='off'
-if (Test-Path -LiteralPath 'D:\DevCache\go-mod') { $env:GOMODCACHE='D:\DevCache\go-mod' }
-if ($plan.staticGoCache) {
-    if (![IO.Path]::IsPathFullyQualified($plan.staticGoCache) -or ![IO.Path]::IsPathFullyQualified($plan.staticGoTemp)) {
-        throw 'Static Go build and scratch directories must be absolute.'
-    }
-    $env:GOCACHE=$plan.staticGoCache
-    $env:GOTMPDIR=$plan.staticGoTemp
-} elseif (Test-Path -LiteralPath 'D:\DevCache\go-build') { $env:GOCACHE='D:\DevCache\go-build' }
-$parallelism = if ($plan.staticParallelism -eq 1) { '1' } else { '2' }
+$parallelism = '2'
 $env:GOMAXPROCS='2'
-$sources = git.exe -C $plan.repo ls-files --cached --others --exclude-standard -- '*.go'
-if ($LASTEXITCODE) { throw 'Cannot enumerate the project Go sources.' }
-function Get-GoPackagePaths([string[]]$Paths) {
-    $Paths | Where-Object { Test-Path -LiteralPath (Join-Path $plan.repo $_) -PathType Leaf } |
-        ForEach-Object {
-            $package = [IO.Path]::GetDirectoryName($_).Replace('\','/')
-            if ($package) { "./$package" } else { '.' }
-        } | Sort-Object -Unique
-}
-$packages = @(Get-GoPackagePaths $sources)
-$buildPackages = @(Get-GoPackagePaths ($sources | Where-Object { $_ -notlike '*_test.go' }))
-if (!$packages.Count -or !$buildPackages.Count) { throw 'No project Go packages were found.' }
+$buildPackages = @('./api/...','./cmd/...','./internal/...','./test/tools/...')
+$packages = $buildPackages + './e2e'
 $checks=[ordered]@{
     'go-test'=(@('go.exe','test','-p',$parallelism,'-count=1') + $packages)
     'go-race'=(@('go.exe','test','-race','-p',$parallelism,'-count=1') + $packages)

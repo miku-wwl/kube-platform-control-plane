@@ -1,110 +1,74 @@
 # Kube Platform Control Plane
 
-KPCP runs approved Terraform changes from Kubernetes. An operator reviews one immutable plan,
-and a short-lived Runner executes that saved plan with the same source, inputs, credentials,
-backend, and target. When the outcome of a mutation is uncertain, KPCP preserves the
-environment and gathers fresh evidence before it accepts another approval.
+KPCP runs approved Terraform changes from Kubernetes. A Controller binds an
+operator's decision to an immutable plan. A short-lived Runner executes that
+plan with the approved source, inputs, credentials, backend, and target. If a
+mutation's result is uncertain, KPCP keeps the environment fenced until it can
+reconcile state and observable cloud effects.
 
-The project uses Go, Kubernetes, Terraform, and a React/TypeScript console. The accepted
-development environment uses Docker Desktop, Kind, and an existing external LocalStack
-gateway. For stateful workloads, KPCP composes the Halter Valkey Cluster Operator with
-OpenEBS Rawfile CSI.
-
-## Engineering status
-
-| Gate | Result | Verification |
-| --- | --- | --- |
-| Pre-2.6 | **PASS** | Exact approval, immutable receipts, isolation across targets and workspaces, update, and destroy |
-| Phase 2.6 Recovery | **PASS** | Four executed Apply and Destroy recovery chains with controller takeover |
-| Core Control Plane Freeze | **GO** | Frozen source and measured Controller/Runner OCI identities |
-| Phase 3 Halter composition | **PASS** | Live Valkey lifecycle, scaling, failover, rolling update, drift repair, CSI expansion, and cleanup |
-| Independent review and final acceptance | **VERIFIED / GO** | Source, test identities, recovery terminals, and cleanup receipts cross-checked |
-
-The detailed report includes the 30-item matrix, the original Phase 3 callback failure,
-and its successful guarded rerun on the same retired fixture.
-[Engineering release](docs/release.md) ·
-[Full acceptance report](docs/KPCP-continuation-acceptance.md) ·
-[Machine-readable evidence](docs/KPCP-continuation-evidence.json)
+The Go control plane and React/TypeScript console run against supplied
+Kubernetes APIs. The accepted lab uses Docker Desktop, Kind, and externally
+managed LocalStack. The stateful lane composes Halter Valkey with OpenEBS
+Rawfile CSI.
 
 ## How it works
 
 ```mermaid
 flowchart LR
-    User[Operator or Console] --> Env[PlatformEnvironment]
-    Env --> Class[EnvironmentClass and target binding]
-    Class --> Stack[InfraStack controller]
+    Env[PlatformEnvironment] --> Stack[InfraStack]
     Stack --> Plan[Plan Runner Job]
-    Plan --> Evidence[(Plan and terminal evidence)]
-    User --> Approval[ChangeApproval]
-    Evidence --> Approval
+    Plan --> Evidence[(Immutable evidence)]
+    Evidence --> Approval[ChangeApproval]
     Approval --> Apply[Saved-plan Apply Runner Job]
-    Apply --> State[(Terraform workspace state)]
-    Apply --> Runtime[ResourceSet on the enrolled target]
-    Runtime --> Halter[Halter Operator]
-    Halter --> Valkey[Valkey cluster and CSI volumes]
-    Apply -->|Uncertain outcome| Recovery[Observe and prepare recovery plan]
+    Apply --> Runtime[ResourceSet on enrolled target]
+    Runtime --> Halter[Halter Valkey and CSI]
+    Apply -->|Uncertain outcome| Recovery[Observe and plan recovery]
     Recovery --> Approval
 ```
 
-- **Exact approval.** A ChangeApproval binds the Plan Run UID, digest, report, and effective
-  execution context. The Runner executes the saved plan after rechecking those bindings.
-- **Immutable evidence.** Source bundles, plan artifacts, terminal records, and Job UIDs let
-  restarted controllers establish what ran and whether it settled.
-- **Recovery and ownership.** A mutation fence holds the finalizer while the controller
-  reconciles state and observable cloud effects. A new recovery plan and separate approval
-  govern deletion in the reviewed S3 module.
-- **Target isolation.** Targets are bound to the Kubernetes API incarnation and credentials.
-  Independent namespaces, workspaces, and Runner identities keep one environment's
-  reconciliation and finalization from changing its neighbors.
-- **Stateful lifecycle.** ResourceSet owns the application declaration. Halter owns the
-  Valkey cluster, slots, replication, and rollout. KPCP uses current-generation readiness
-  and observes Retain storage before starting infrastructure teardown.
+- **Exact approval and immutable evidence.** A ChangeApproval binds the Plan
+  Run UID, artifact digests, and execution context. Job UIDs and durable
+  terminal records let a replacement Controller reconstruct what ran.
+- **Target and workspace isolation.** The live Kubernetes API incarnation
+  and explicit credentials select the target. Each Environment owns its
+  Runner identity, runtime objects, and Terraform workspace.
+- **Fenced recovery and safe finalization.** The Controller rechecks the
+  original Run and Job before issuing a fresh recovery Plan for tracked S3
+  infrastructure. Application cleanup settles before Terraform Destroy.
+- **Stateful applications.** KPCP owns the Halter declaration and observes
+  current-generation readiness. Halter owns slots, replication, rollout,
+  and workload storage.
 
-[Architecture and invariants](docs/architecture.md) ·
-[API and controller contracts](docs/architecture.md#api-write-boundaries) ·
-[Halter gap analysis](docs/halter-gap-analysis.md)
+[Architecture and API contracts](docs/architecture.md) ·
+[Recovery workflow](docs/deployment.md#recovery-of-an-uncertain-deletion) ·
+[Halter integration](docs/halter-gap-analysis.md)
 
 ## Quick start
 
-Use Go matching [go.mod](go.mod), Node.js and npm for [the console](web/), Terraform 1.14.0
-for the locked fixture checks, and Python 3 for documentation and evidence verification.
-From a clean checkout:
+Use the Go version in [go.mod](go.mod), Node.js with npm, and Python 3.
+With Make installed, the usual checks are:
 
 ```sh
-go test ./... -count=1
-go vet ./...
-go build ./...
 npm --prefix web ci
-npm --prefix web test
-npm --prefix web run typecheck
-npm --prefix web run build
-terraform fmt -check -recursive
-python scripts/check_markdown_links.py
-python scripts/verify_release_evidence.py
+make build
+make test
+make lint
 ```
 
-For a live installation, supply a management API, enrolled target API, a pinned Git module,
-OCI images, and an operator-managed LocalStack endpoint. Deployment tooling can build
-images for dedicated Kind clusters. The LocalStack operator owns the emulator and its data.
-[Development and testing](docs/development.md) · [Deployment](docs/deployment.md) ·
-[Guarded reproduction](docs/development.md#reproduce-the-guarded-acceptance)
+[Development](docs/development.md#local-checks) lists equivalent commands and
+the console setup. [Deployment](docs/deployment.md) covers a supplied
+management API, target registry, backend, and immutable images. Run Core,
+Recovery, or Halter through the [same guarded E2E launcher](docs/development.md#guarded-e2e).
 
-The console uses a loopback API and Vite development server. Set the management kubeconfig
-and context as described in the development guide.
+## Acceptance
 
-```sh
-go run ./cmd/platform-api
-npm --prefix web run dev
-```
+Pre-2.6, Phase 2.6 Recovery, and Phase 3 passed on the tagged release. Core
+Freeze and final engineering acceptance were GO, with an independent review.
+The tag contains the full implementation, evidence, and original test records.
+[Acceptance and scope](docs/release.md) · [Acceptance summary](docs/acceptance.json) ·
+[Accepted release on GitHub](https://github.com/miku-wwl/kube-platform-control-plane/tree/v0.3.0-engineering-accepted)
 
-## Scope and history
-
-Acceptance covers the local Kind topology and the reviewed Terraform S3 lifecycle through
-external LocalStack. The Halter worker and CSI experiments share one physical failure
-domain. Production AWS/EKS, cloud IAM and cross-host storage availability require their own
-validation. Default [GitHub Actions CI](.github/workflows/ci.yml) runs static and unit checks.
-The guarded live lanes run separately.
-
-The earlier Podman, Minikube, and MiniStack experiments, including the original Phase 2.5
-F04 chains, remain available as dated engineering records.
-[Known limitations and history](docs/release.md#known-limitations) · [License](LICENSE)
+The live evidence covers the reviewed S3 lifecycle on LocalStack and a
+single-host Kind/Rawfile topology. Production AWS/EKS, cloud IAM, and
+cross-host storage recovery require their own validation.
+[Known limitations](docs/release.md#known-limitations) · [License](LICENSE)

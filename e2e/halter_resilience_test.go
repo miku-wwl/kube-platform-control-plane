@@ -102,7 +102,7 @@ func (l halterLab) growValkeyFilesystem(t *testing.T, pod corev1.Pod) {
 	}
 }
 
-func (l halterLab) failWorker(t *testing.T, pods []corev1.Pod) []corev1.Pod {
+func (l halterLab) failWorker(t *testing.T, pods []corev1.Pod) {
 	t.Helper()
 	requireGuardedTestBoundary(t)
 	primaries := make(map[string]int)
@@ -230,5 +230,4 @@ func (l halterLab) failWorker(t *testing.T, pods []corev1.Pod) []corev1.Pod {
 		"worker": node, "dockerID": wantID, "originalPrimaryUID": primary.UID, "promotedReplicaUID": replica.UID,
 		"promotedWorker": replica.Spec.NodeName, "keysReadDuringFailure": 12, "keysReadAfterRecovery": 12,
 	})
-	return pods
 }

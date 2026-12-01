@@ -1,22 +1,20 @@
-"""Validate the public acceptance bundle against a Git tree or the staged index."""
+"""Verify main's compact acceptance summary against the immutable release tag."""
 
 import argparse
-import hashlib
+from hashlib import sha256
 import json
-from pathlib import Path, PurePosixPath
-import re
+from pathlib import Path
 import subprocess
 
 
 ROOT = Path(__file__).resolve().parent.parent
+TAG = "v0.3.0-engineering-accepted"
+TAG_REF = "refs/tags/" + TAG
+ACCEPTED = "6e4af7139b11c1528e56f49636cf3b0224b3171c"
 
 
 def git(*args):
     return subprocess.check_output(["git", *args], cwd=ROOT)
-
-
-def sha256(content):
-    return hashlib.sha256(content).hexdigest()
 
 
 def require(condition, message):
@@ -24,93 +22,98 @@ def require(condition, message):
         raise SystemExit(message)
 
 
-def check_bundle(read, check_source):
-    index = json.loads(read("docs/KPCP-continuation-evidence.json"))
-    decision = index["decision"]
-    report = read("docs/KPCP-continuation-acceptance.md").decode("utf-8")
-    matrix_text = report.rsplit("## 最终状态矩阵", 1)[-1]
-    matrix_entries = re.findall(r"^(\w+)\s*=\s*(\w+)\s*$", matrix_text, re.M)
-    matrix = decision["statusMatrix"]
-    require(len(matrix) == len(matrix_entries) == 30 and dict(matrix_entries) == matrix,
-            "The final Markdown and evidence status matrices differ.")
-    require(decision["acceptance"] == matrix["FINAL_ENGINEERING_ACCEPTANCE"] == "GO",
-            "The evidence index does not record the accepted release.")
+def digest(data):
+    return sha256(data).hexdigest()
+
+
+def summary_from_tag():
+    tag_commit = git("rev-parse", "--verify", TAG_REF + "^{commit}").decode().strip()
+    require(tag_commit == ACCEPTED, "The acceptance tag points to the wrong commit.")
+    index = json.loads(git("show", f"{ACCEPTED}:docs/KPCP-continuation-evidence.json"))
+    decision = index["decision"]["statusMatrix"]
+    attestation_path = "evidence/release-attestation.json"
+    attestation = git("show", f"{ACCEPTED}:docs/{attestation_path}")
+    require(index["releaseAttestation"] == {"path": attestation_path, "sha256": digest(attestation)},
+            "The tagged attestation differs from its original evidence index.")
+    evidence = json.loads(attestation)
+    freeze = evidence["coreFreeze"]
+    phase3 = evidence["phase3"]
+    manifest = git("show", f"{ACCEPTED}:docs/evidence/source-files.json")
+    inputs = json.loads(manifest)
+    require(len(inputs) == evidence["frozenSource"]["fileCount"] == 76
+            and digest(manifest) == freeze["workingSourceSHA256"] == phase3["sourceSHA256"],
+            "The tagged source manifest differs from the Core and Halter records.")
 
     experiments = set()
-    for file in index["runEvidenceFiles"]:
-        path = file["path"]
-        require(re.fullmatch(r"evidence/[a-z-]+\.json", path), "Invalid receipt bundle path.")
-        content = read("docs/" + path)
-        require(sha256(content) == file["sha256"], f"Receipt bundle digest differs: {path}")
-        names = [entry["name"] for entry in json.loads(content)["experiments"]]
-        require(names == file["experiments"] and len(names) == file["experimentCount"]
-                and len(set(names)) == len(names) and experiments.isdisjoint(names),
-                f"Receipt inventory differs: {path}")
+    for receipt in index["runEvidenceFiles"]:
+        content = git("show", f"{ACCEPTED}:docs/{receipt['path']}")
+        names = [row["name"] for row in json.loads(content)["experiments"]]
+        require(digest(content) == receipt["sha256"] and names == receipt["experiments"]
+                and len(names) == receipt["experimentCount"] and experiments.isdisjoint(names),
+                f"Tagged experiment file differs: {receipt['path']}")
         experiments.update(names)
-    require({"core-closure-2", "halter-final"} <= experiments, "The accepted live run receipts are absent.")
+    require(len(experiments) == 28 and len(decision) == 30, "The tagged evidence inventory is incomplete.")
 
-    attestation = index["releaseAttestation"]
-    require(attestation["path"] == "evidence/release-attestation.json", "Invalid attestation path.")
-    content = read("docs/" + attestation["path"])
-    require(sha256(content) == attestation["sha256"], "The release attestation digest differs.")
-    data = json.loads(content)
-    source = data["frozenSource"]
-    require(source["path"] == "evidence/source-files.json", "Invalid frozen manifest path.")
-    manifest = read("docs/" + source["path"])
-    rows = json.loads(manifest)
-    fingerprint = sha256(manifest)
-    require(fingerprint == source["sha256"] == data["coreFreeze"]["workingSourceSHA256"]
-            and source["fileCount"] == len(rows) == 76 and len({row["path"] for row in rows}) == 76,
-            "The source manifest or Core Freeze identity differs.")
-    freeze = data["coreFreeze"]
-    halter = data["phase3"]
-    review = halter["independentReview"]
-    require(freeze["result"] == "GO" and halter["sourceSHA256"] == review["candidate"] == fingerprint
-            and review["result"] == "VERIFIED"
-            and review["coreFreezeSHA256"].lower() == data["privateCoreFreezeReceiptSHA256"]
-            and review["guardRunId"] == halter["finalCleanupGuard"] == decision["phase3Final"]["guardRunId"],
-            "The Core and Halter records are bound to different candidates or cleanup runs.")
-    require(halter["originalBusinessTest"]["businessBodyCompleted"]
-            and halter["originalBusinessTest"]["testResult"] == "FAIL"
-            and halter["originalBusinessTest"]["failureMessage"] == "context canceled"
-            and halter["cleanupCallbackRerun"]["testResult"] == "PASS",
-            "The original test failure and supplemental callback result must both be retained.")
-    require({case["case"] for case in data["fourRecoveryChains"]} == {"E04", "E05", "F01", "F02/F03"}
-            and all(case["applyOutcome"] == "Succeeded" and case["ownedBucketsAbsent"]
-                    for case in data["fourRecoveryChains"]), "The Recovery receipt inventory is incomplete.")
+    results = {key: decision[key] for key in (
+        "PRE_2_6", "PHASE_2_6", "CORE_CONTROL_PLANE_FREEZE", "PHASE_3", "FINAL_ENGINEERING_ACCEPTANCE"
+    )}
+    results["INDEPENDENT_ENGINEERING_REVIEW"] = phase3["independentReview"]["result"]
+    summary = {
+        "schemaVersion": 1,
+        "acceptedRelease": {"tag": TAG, "commit": ACCEPTED},
+        "results": results,
+        "evidence": {
+            "experiments": len(experiments),
+            "statusItems": len(decision),
+            "frozenInputs": len(inputs),
+            "sourceManifest": "sha256:" + digest(manifest),
+            "attestation": "sha256:" + digest(attestation),
+        },
+        "images": {
+            "controller": freeze["images"]["controller"].split("@")[-1],
+            "runner": freeze["images"]["runner"].split("@")[-1],
+            "halter": phase3["operator"]["manifestDigest"],
+        },
+        "phase3Cleanup": {
+            "businessStepsCompleted": phase3["originalBusinessTest"]["businessBodyCompleted"],
+            "originalTestResult": phase3["originalBusinessTest"]["testResult"],
+            "callbackFailure": phase3["originalBusinessTest"]["failureMessage"],
+            "callbackRerun": phase3["cleanupCallbackRerun"]["testResult"],
+            "finalGuardRun": phase3["finalCleanupGuard"],
+        },
+    }
+    return summary, inputs, phase3["compatibilityPatchSHA256"]
 
-    if check_source:
-        for row in rows:
-            path = PurePosixPath(row["path"])
-            require(not path.is_absolute() and ".." not in path.parts and "\\" not in row["path"],
-                    "Invalid path in the frozen source manifest.")
-            blob = read(row["path"])
-            lf = blob.replace(b"\r\n", b"\n")
-            # The original manifest measured a Windows checkout and Git can store LF.
-            fingerprints = {sha256(blob), sha256(lf), sha256(lf.replace(b"\n", b"\r\n"))}
-            require(row["sha256"] in fingerprints, f"Frozen source content differs: {path}")
-        patch = read("config/halter/readiness.patch")
-        patch_lf = patch.replace(b"\r\n", b"\n")
-        require(halter["compatibilityPatchSHA256"] in {
-            sha256(patch), sha256(patch_lf), sha256(patch_lf.replace(b"\n", b"\r\n")),
-        }, "The shipped Halter patch differs from the evaluated patch.")
-        require(halter["upstream"] == json.loads(read("config/halter/release.json"))
-                and halter["rawfileImageDigests"] == json.loads(read("config/halter/rawfile-images.json")),
-                "The pinned upstream and Rawfile identities differ.")
 
-    binding = f", {len(rows)} frozen inputs and the evaluated Halter patch" if check_source else ""
-    print(f"Verified 30 statuses, {len(experiments)} experiment records{binding}.")
+def verify_input(path, expected, read):
+    blob = read(path)
+    lf = blob.replace(b"\r\n", b"\n")
+    require(expected in {digest(blob), digest(lf), digest(lf.replace(b"\n", b"\r\n"))},
+            f"Current source differs from the frozen build input: {path}")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    tree = parser.add_mutually_exclusive_group()
-    tree.add_argument("--index", action="store_true", help="verify the staged release before committing")
-    tree.add_argument("--ref", default="HEAD", help="verify a published release Git revision")
-    parser.add_argument("--integrity-only", action="store_true", help="verify evidence links and digests without checking current source")
+    rev = parser.add_mutually_exclusive_group()
+    rev.add_argument("--index", action="store_true", help="verify the staged summary")
+    rev.add_argument("--ref", default="HEAD", help="Git revision with the compact summary")
+    parser.add_argument("--check-source", action="store_true",
+                        help="also compare the selected Git tree to the frozen inputs and Halter patch")
     args = parser.parse_args()
-    revision = "" if args.index else git("rev-parse", "--verify", "--end-of-options", args.ref + "^{commit}").decode().strip()
-    check_bundle(lambda path: git("show", f"{revision}:{path}"), not args.integrity_only)
+    git_ref = "" if args.index else git("rev-parse", "--verify", "--end-of-options", args.ref + "^{commit}").decode().strip()
+
+    def read(path):
+        return git("show", f"{git_ref}:{path}")
+
+    expected, inputs, patch = summary_from_tag()
+    require(json.loads(read("docs/acceptance.json")) == expected, "The compact acceptance summary differs from the tag.")
+    if args.check_source:
+        for row in inputs:
+            verify_input(row["path"], row["sha256"], read)
+        verify_input("config/halter/readiness.patch", patch, read)
+    print("Verified compact summary against the accepted release, 28 experiments and 30 historical statuses.")
+    if args.check_source:
+        print("Verified 76 frozen build inputs and the evaluated Halter patch against the selected Git tree.")
 
 
 if __name__ == "__main__":

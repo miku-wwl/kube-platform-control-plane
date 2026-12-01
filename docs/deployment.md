@@ -1,4 +1,4 @@
-# Development deployment
+# Deployment and recovery
 
 KPCP deploys into a supplied management Kubernetes API. LocalStack is an
 external service with host and Pod routes supplied by the operator. AWS
@@ -122,4 +122,4 @@ Use normal runtime prune and approved Terraform Destroy before removing
 management resources. Archive required state and evidence, then empty only
 the installation's verified artifact/state bucket data and destroy the two
 bootstrap buckets using the retained Terraform state. The bootstrap has no
-emulator lifecycle resource. [Architecture](architecture.md)
+emulator lifecycle resource. [Architecture](architecture.md) · [Guarded E2E](development.md#guarded-e2e)

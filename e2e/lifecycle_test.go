@@ -492,9 +492,6 @@ func TestLifecycle(t *testing.T) {
 		return
 	}
 	if !t.Run("B_ImmutableEvidence", func(t *testing.T) {
-		if os.Getenv("KPCP_ACCEPTED_IMMUTABLE_BASELINE") == "1" {
-			t.Skip("baseline immutable evidence bound to the same Controller and Runner manifests")
-		}
 		for _, ref := range []artifacts.Ref{{Key: plan.Status.PlanRef, Digest: plan.Status.PlanDigest}, {Key: plan.Status.SourceBundleRef, Digest: plan.Status.SourceBundleDigest}, {Key: plan.Status.ResolvedBackendConfigRef, Digest: plan.Status.ResolvedBackendConfigDigest}, {Key: plan.Status.PlanReportRef, Digest: plan.Status.PlanReportDigest}, {Key: plan.Status.TerminalResultRef, Digest: plan.Status.TerminalResultDigest}} {
 			if _, err := store.GetVerified(ctx, ref); err != nil {
 				t.Fatal(err)
@@ -1013,11 +1010,7 @@ func TestLifecycle(t *testing.T) {
 			return apierrors.IsNotFound(err), client.IgnoreNotFound(err)
 		})
 	}
-	multiTargetAccepted := os.Getenv("KPCP_ACCEPTED_MULTI_TARGET_BASELINE") == "1"
 	if !t.Run("D_MultiTarget", func(t *testing.T) {
-		if multiTargetAccepted {
-			t.Skip("dual-target isolation was verified on the same Controller and Runner manifests")
-		}
 		if secondClient == nil {
 			t.Skip("one actual cluster supplied; cross-cluster isolation is NOT RUN")
 		}
@@ -1025,7 +1018,7 @@ func TestLifecycle(t *testing.T) {
 	}) {
 		return
 	}
-	if secondClient == nil && !multiTargetAccepted && !t.Run("SingleClusterConcurrency", func(t *testing.T) { isolationLane(t, false) }) {
+	if secondClient == nil && !t.Run("SingleClusterConcurrency", func(t *testing.T) { isolationLane(t, false) }) {
 		return
 	}
 	if !t.Run("E_FailClosed", func(t *testing.T) {

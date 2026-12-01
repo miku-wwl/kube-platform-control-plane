@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os/exec"
+	"path/filepath"
 	"sort"
 	"strings"
 	"testing"
@@ -18,17 +19,16 @@ import (
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
-	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/client-go/util/retry"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 )
 
-const labValkeyImage = "ghcr.io/halter/valkey-server:9.1.3@sha256:daca57a01f02742c187801b6e71bae729e1b7f92118a5da045f0f18bfa9eeef8"
-
 func runHalterComposition(t *testing.T, h *finalSafetyHarness, baseline *platform.EnvironmentClass, target client.Client, targetUID string) bool {
 	t.Helper()
-	if target == nil || targetUID == "" {
-		t.Fatal("the Halter lane requires an independent enrolled target")
+	if target == nil || targetUID == "" || len(h.cfg.HalterDockerNodes) != 4 ||
+		h.cfg.HalterStorageClass == "" || !strings.Contains(h.cfg.HalterValkeyImage, "@sha256:") ||
+		!filepath.IsAbs(h.cfg.FinalSafetyFaultFile) || !filepath.IsAbs(h.cfg.TransportScopeFile) {
+		t.Fatal("the Halter lane requires the guarded independent target, pinned operand, Rawfile storage and scoped fault relay")
 	}
 	class := baseline.DeepCopy()
 	class.ObjectMeta = metav1.ObjectMeta{Name: h.namespace + "-halter", Labels: map[string]string{"platform.example.io/e2e": h.namespace}}
@@ -41,16 +41,8 @@ func runHalterComposition(t *testing.T, h *finalSafetyHarness, baseline *platfor
 	class.Spec.Inputs["target_incarnation_id"] = targetUID
 	class.Spec.Inputs["bucket_name"] = h.namespace + "-halter-cloud"
 	class.Spec.DataRetentionPolicy = "Retain"
-	storageClass := h.cfg.HalterStorageClass
-	if storageClass == "" {
-		storageClass = "kpcp-local-retain"
-	}
-	image := h.cfg.HalterValkeyImage
-	if image == "" {
-		image = labValkeyImage
-	}
 	class.Spec.RuntimeProfile = platform.RuntimeProfileSpec{OperatorManifestRef: "halter/valkey-cluster-operator@015921f26abe77fdb95ee78e5ea1bd452283f51f",
-		ValkeyImage: image, ValkeyStorageClass: storageClass, ValkeyStorageSize: "1Gi"}
+		ValkeyImage: h.cfg.HalterValkeyImage, ValkeyStorageClass: h.cfg.HalterStorageClass, ValkeyStorageSize: "1Gi"}
 	if err := h.kube.Create(h.ctx, class); err != nil {
 		t.Fatal(err)
 	}
@@ -72,128 +64,81 @@ func runHalterComposition(t *testing.T, h *finalSafetyHarness, baseline *platfor
 	}
 	apply, job := h.activeApply(t, stack, plan)
 	h.verifySuccessfulApply(t, apply, job)
-	return verifyHalterApplication(t, h, baseline, class, env, stack, target, targetUID, nil)
+	return verifyHalterApplication(t, h, baseline, class, env, stack, target, targetUID)
 }
 
-func verifyHalterApplication(t *testing.T, h *finalSafetyHarness, baseline, class *platform.EnvironmentClass, env *platform.PlatformEnvironment, stack *platform.InfraStack, target client.Client, targetUID string, progress *halterCheckpoint) bool {
+func verifyHalterApplication(t *testing.T, h *finalSafetyHarness, baseline, class *platform.EnvironmentClass, env *platform.PlatformEnvironment, stack *platform.InfraStack, target client.Client, targetUID string) bool {
 	t.Helper()
-	var appKey client.ObjectKey
-	h.await(t, "target ResourceSet inventory records the Halter CR", func() (bool, error) {
-		var set platform.ResourceSet
-		if err := h.kube.Get(h.ctx, client.ObjectKey{Namespace: h.namespace, Name: "cache-resources"}, &set); err != nil {
-			return false, client.IgnoreNotFound(err)
-		}
-		for _, item := range set.Status.Inventory {
-			if item.Group == "cache.halter.io" && item.Kind == "ValkeyCluster" {
-				appKey = client.ObjectKey{Namespace: item.Namespace, Name: item.Name}
-				return item.UID != "" && item.OwnershipID == string(env.UID), nil
-			}
-		}
-		return false, nil
-	})
-	app := &unstructured.Unstructured{}
-	app.SetGroupVersionKind(schema.FromAPIVersionAndKind(runtimer.HalterValkeyAPIVersion, "ValkeyCluster"))
-	lab := halterLab{h: h, target: target, app: app, key: appKey, environment: env}
-	resumedAfterContraction := progress != nil && progress.Upgrade != nil && progress.Upgrade.ResumedAfterShardContraction
-	resumedAfterRollout := resumedAfterContraction && progress.Upgrade.ResumedAfterFailedRollout
+	lab := halterLab{h: h, target: target, environment: env}
+	appKey, app := lab.ownedHalterApplication(t, env)
+	lab.key, lab.app = appKey, app
 	first := lab.ready(t, "initial", 3, 1)
 	if err := h.kube.Get(h.ctx, client.ObjectKey{Name: appKey.Namespace}, &corev1.Namespace{}); !apierrors.IsNotFound(err) {
 		t.Fatal("application target namespace leaked into the management cluster: ", err)
 	}
-	if progress == nil || progress.ExpandedPodUID == "" {
-		for index := 0; index < 12; index++ {
-			if value := lab.command(t, first[0], "-c", "SET", fmt.Sprintf("kpcp-%02d", index), fmt.Sprintf("value-%02d", index)); value != "OK" {
-				t.Fatal("Valkey write failed: ", value)
-			}
+	for index := 0; index < 12; index++ {
+		if value := lab.command(t, first[0], "-c", "SET", fmt.Sprintf("kpcp-%02d", index), fmt.Sprintf("value-%02d", index)); value != "OK" {
+			t.Fatal("Valkey write failed: ", value)
 		}
 	}
 	lab.readData(t, first[0])
 	t.Logf("real Valkey ready on target %s; read back 12 keys across the cluster", targetUID)
-	if h.cfg.HalterStorageClass != "" {
-		if progress != nil && progress.ExpandedPodUID != "" {
-			lab.verifyRetainedExpansion(t, progress, first)
-		} else {
-			lab.growValkeyFilesystem(t, first[0])
-		}
-		if !resumedAfterContraction && progress != nil && progress.Isolated != nil {
-			shadow, isolatedStack := lab.verifyIsolatedCheckpoint(t, progress.Isolated, progress.Upgrade)
-			lab.verifyApplicationIsolation(t, shadow, isolatedStack, first[0])
-		} else if !resumedAfterContraction {
-			isolationClass, fixtureName := class, "cache-isolated"
-			if progress != nil && progress.Upgrade != nil {
-				fixtureName = "cache-isolated-final"
-				isolationClass = class.DeepCopy()
-				isolationClass.Spec.Executor.Image = progress.Upgrade.RunnerImage
-				isolationClass.Spec.RunnerProfile.Image = progress.Upgrade.RunnerImage
-			}
-			lab.proveApplicationIsolation(t, isolationClass, first[0], fixtureName)
-		}
-	}
+	lab.growValkeyFilesystem(t, first[0])
+	lab.proveApplicationIsolation(t, class, first[0])
 
-	if !resumedAfterContraction {
-		lab.resize(t, 4, 1)
-		pods := lab.ready(t, "four-shards", 4, 1)
-		lab.readData(t, pods[0])
-		lab.resize(t, 3, 1)
-	}
-	pods := lab.ready(t, "three-shards", 3, 1)
+	lab.resize(t, 4, 1)
+	pods := lab.ready(t, "four-shards", 4, 1)
 	lab.readData(t, pods[0])
-	if !resumedAfterRollout {
-		lab.resize(t, 3, 2)
-		pods = lab.ready(t, "two-replicas", 3, 2)
-		lab.readData(t, pods[0])
-		lab.resize(t, 3, 1)
-		pods = lab.ready(t, "one-replica", 3, 1)
-		lab.readData(t, pods[0])
+	lab.resize(t, 3, 1)
+	pods = lab.ready(t, "three-shards", 3, 1)
+	lab.readData(t, pods[0])
 
-		var primary *corev1.Pod
-		for i := range pods {
-			if strings.Contains(lab.command(t, pods[i], "INFO", "replication"), "role:master") {
-				primary = &pods[i]
-				break
-			}
-		}
-		if primary == nil {
-			t.Fatal("no real Valkey primary to disrupt")
-		}
-		priorUID := primary.UID
-		primaryOwner := metav1.GetControllerOf(primary)
-		if primaryOwner == nil {
-			t.Fatal("primary has no StatefulSet owner")
-		}
-		if err := target.Delete(h.ctx, primary, client.Preconditions{UID: &priorUID}); err != nil {
-			t.Fatal(err)
-		}
-		h.await(t, "primary Pod replaced", func() (bool, error) {
-			var current corev1.Pod
-			err := target.Get(h.ctx, client.ObjectKeyFromObject(primary), &current)
-			return err == nil && current.UID != priorUID, client.IgnoreNotFound(err)
-		})
-		pods = lab.ready(t, "primary-pod-recovery", 3, 1)
-		lab.readData(t, pods[0])
-		promoted := ""
-		for _, pod := range pods {
-			owner := metav1.GetControllerOf(&pod)
-			if owner != nil && owner.UID == primaryOwner.UID && pod.Name != primary.Name &&
-				strings.Contains(lab.command(t, pod, "INFO", "replication"), "role:master") {
-				promoted = pod.Name
-			}
-		}
-		if promoted == "" && len(h.cfg.HalterDockerNodes) == 0 {
-			t.Fatal("the disrupted shard did not retain a different primary")
-		}
-		recordGateEvidence(t, h.namespace, "halter-primary-recovered", map[string]any{
-			"deletedUID": priorUID, "promoted": promoted, "replacementPods": lab.podRows(pods), "keysRead": 12,
-		})
-		if len(h.cfg.HalterDockerNodes) > 0 {
-			pods = lab.failWorker(t, pods)
+	lab.resize(t, 3, 2)
+	pods = lab.ready(t, "two-replicas", 3, 2)
+	lab.readData(t, pods[0])
+	lab.resize(t, 3, 1)
+	pods = lab.ready(t, "one-replica", 3, 1)
+	lab.readData(t, pods[0])
+
+	var primary *corev1.Pod
+	for i := range pods {
+		if strings.Contains(lab.command(t, pods[i], "INFO", "replication"), "role:master") {
+			primary = &pods[i]
+			break
 		}
 	}
-
-	targetCPU := int64(50)
-	if resumedAfterRollout {
-		targetCPU = 75
+	if primary == nil {
+		t.Fatal("no real Valkey primary to disrupt")
 	}
+	priorUID := primary.UID
+	primaryOwner := metav1.GetControllerOf(primary)
+	if primaryOwner == nil {
+		t.Fatal("primary has no StatefulSet owner")
+	}
+	if err := target.Delete(h.ctx, primary, client.Preconditions{UID: &priorUID}); err != nil {
+		t.Fatal(err)
+	}
+	h.await(t, "primary Pod replaced", func() (bool, error) {
+		var current corev1.Pod
+		err := target.Get(h.ctx, client.ObjectKeyFromObject(primary), &current)
+		return err == nil && current.UID != priorUID, client.IgnoreNotFound(err)
+	})
+	pods = lab.ready(t, "primary-pod-recovery", 3, 1)
+	lab.readData(t, pods[0])
+	promoted := ""
+	for _, pod := range pods {
+		owner := metav1.GetControllerOf(&pod)
+		if owner != nil && owner.UID == primaryOwner.UID && pod.Name != primary.Name &&
+			strings.Contains(lab.command(t, pod, "INFO", "replication"), "role:master") {
+			promoted = pod.Name
+		}
+	}
+	recordGateEvidence(t, h.namespace, "halter-primary-recovered", map[string]any{
+		"deletedUID": priorUID, "promoted": promoted, "replacementPods": lab.podRows(pods), "keysRead": 12,
+	})
+	lab.failWorker(t, pods)
+
+	const targetCPU int64 = 50
 	stopSampling, peak := lab.sampleRollingHealth()
 	defer stopSampling()
 	lab.patchApp(t, []byte(fmt.Sprintf(`{"spec":{"resources":{"requests":{"cpu":"%dm","memory":"96Mi"},"limits":{"cpu":"200m","memory":"256Mi"}}}}`, targetCPU)))
@@ -244,34 +189,20 @@ func verifyHalterApplication(t *testing.T, h *finalSafetyHarness, baseline, clas
 	if err := target.Get(h.ctx, appKey, app); !apierrors.IsNotFound(err) {
 		t.Fatal("the owned application was not removed before Terraform Destroy approval: ", err)
 	}
-	classes := []*platform.EnvironmentClass{baseline}
-	if h.cfg.FinalSafetyFaultFile != "" {
-		h.missingDestroyTerminal(t, stack, env, destroy)
-		lab.expectRetainedVolumes(t, claims.Items)
-		h.recoverEnvironment(t, stack.Name, env)
-	} else {
-		h.activeApply(t, stack, destroy)
-		h.await(t, "normal composed environment finalization", func() (bool, error) {
-			err := h.kube.Get(h.ctx, client.ObjectKeyFromObject(env), env)
-			return apierrors.IsNotFound(err), client.IgnoreNotFound(err)
-		})
-		classes = append(classes, class)
-	}
+	h.missingDestroyTerminal(t, stack, env, destroy)
 	lab.expectRetainedVolumes(t, claims.Items)
-	for _, owned := range classes {
-		if err := h.kube.Delete(h.ctx, owned, client.Preconditions{UID: &owned.UID}); err != nil {
-			t.Fatal(err)
-		}
-		h.await(t, "normal Class deletion", func() (bool, error) {
-			err := h.kube.Get(h.ctx, client.ObjectKeyFromObject(owned), owned)
-			return apierrors.IsNotFound(err), client.IgnoreNotFound(err)
-		})
+	h.recoverEnvironment(t, stack.Name, env)
+	lab.expectRetainedVolumes(t, claims.Items)
+	if err := h.kube.Delete(h.ctx, baseline, client.Preconditions{UID: &baseline.UID}); err != nil {
+		t.Fatal(err)
 	}
+	h.await(t, "normal Class deletion", func() (bool, error) {
+		err := h.kube.Get(h.ctx, client.ObjectKeyFromObject(baseline), baseline)
+		return apierrors.IsNotFound(err), client.IgnoreNotFound(err)
+	})
 	t.Logf("application CR and environment finalized; verified Retain policy for %d bound volumes in %s", len(claims.Items), appKey.Namespace)
-	if h.cfg.HalterStorageClass != "" {
-		lab.releaseContractedTestVolumes(t)
-		lab.releaseTestStorage(t, claims.Items)
-	}
+	lab.releaseContractedTestVolumes(t)
+	lab.releaseTestStorage(t, claims.Items)
 	return true
 }
 
