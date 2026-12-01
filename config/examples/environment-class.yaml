@@ -19,6 +19,7 @@ spec:
     image: APPROVED_RUNNER_IMAGE_AT_DIGEST
     terraformVersion: "1.14.0"
     workDir: /workspace/terraform
+    executionTimeout: 15m
   runnerProfile:
     serviceAccountName: kpcp-runner
     image: APPROVED_RUNNER_IMAGE_AT_DIGEST
