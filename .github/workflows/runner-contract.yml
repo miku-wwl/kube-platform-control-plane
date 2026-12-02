@@ -91,6 +91,10 @@ jobs:
           gateway=$(docker network inspect k3d-kpcp-recovery --format '{{(index .IPAM.Config 0).Gateway}}')
           api=$(kubectl get service kubernetes -o jsonpath='{.spec.clusterIP}')
           node=$(kubectl get node -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}')
+          if ! kubectl -n kube-system wait --for=create service/kube-dns configmap/coredns deployment/coredns --timeout=90s; then
+            kubectl -n kube-system get services,deployments
+            exit 1
+          fi
           dns=$(kubectl -n kube-system get service kube-dns -o jsonpath='{.spec.clusterIP}')
           pod_host=localstack.kpcp.invalid
           export KPCP_CI_GATEWAY="$gateway" KPCP_CI_API="$api" KPCP_CI_NODE="$node" KPCP_CI_DNS="$dns" KPCP_CI_POD_HOST="$pod_host"
