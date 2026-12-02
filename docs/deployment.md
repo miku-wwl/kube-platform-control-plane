@@ -37,8 +37,11 @@ Use the [bootstrap module](../config/terraform/localstack-bootstrap/) and
 its lockfile in a private working directory to create separate artifact and
 state buckets. Keep the bootstrap state private. Run Terraform 1.17.2 with
 the module's fixed provider, loopback S3/STS/IAM endpoint, and dummy
-emulator credentials. Select distinct names for the two buckets and each
-environment's test resource.
+emulator credentials. The bootstrap also routes S3 Control through
+`localhost.localstack.cloud` on the same port. Check that
+`000000000000.localhost.localstack.cloud` resolves to loopback before applying.
+Select distinct names for the two buckets and each environment's test resource.
+[LocalStack Terraform S3 Control routing](https://docs.localstack.cloud/aws/tutorials/s3-static-website-terraform/)
 
 ```sh
 terraform init -input=false -lockfile=readonly
@@ -68,8 +71,11 @@ kubectl --context "$MANAGEMENT" -n platform-system rollout status deployment/pla
 ```
 
 Use the verified emulator Pod route consistently in the backend, artifacts
-configuration, execution profile and Terraform inputs. Set environment-specific
-egress for Kubernetes, LocalStack, Git and the required registries. The
+configuration, execution profile and Terraform inputs. For the AWS 6.74.0
+fixture, use a LocalStack DNS name whose account-prefixed alias also points
+to the emulator. AWS S3 Control uses that alias to manage bucket tags.
+Restrict Runner Pod egress to Kubernetes, LocalStack, Git and the required
+registry routes. The
 [manager network policy template](../config/manager/networkpolicy.yaml)
 can be adapted to those endpoints and the deployment's actual CNI.
 

@@ -40,9 +40,10 @@ provider "aws" {
   s3_use_path_style           = true
 
   endpoints {
-    s3  = var.endpoint
-    sts = var.endpoint
-    iam = var.endpoint
+    s3        = var.endpoint
+    s3control = "http://localhost.localstack.cloud:${split(":", var.endpoint)[2]}"
+    sts       = var.endpoint
+    iam       = var.endpoint
   }
 }
 

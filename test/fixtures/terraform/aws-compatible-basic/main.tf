@@ -13,9 +13,9 @@ terraform {
 
 provider "aws" {
   region                      = var.region
+  allowed_account_ids         = ["000000000000"]
   skip_credentials_validation = true
   skip_region_validation      = true
-  skip_requesting_account_id  = true
   skip_metadata_api_check     = true
   s3_use_path_style           = true
 
@@ -25,8 +25,9 @@ provider "aws" {
   }
 
   endpoints {
-    s3  = var.s3_endpoint
-    sts = var.sts_endpoint
+    s3        = var.s3_endpoint
+    s3control = var.s3_endpoint
+    sts       = var.sts_endpoint
   }
 }
 

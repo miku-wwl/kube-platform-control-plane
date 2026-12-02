@@ -65,7 +65,7 @@ jobs:
           docker network create --internal kpcp-recovery-emulator
           test "$(docker network inspect -f '{{.Internal}}' kpcp-recovery-emulator)" = true
           docker run -d --name kpcp-recovery-emulator --network kpcp-recovery-emulator \
-            --security-opt no-new-privileges -e SERVICES=s3,sts,iam -e DISABLE_EVENTS=1 -e PERSISTENCE=0 "$emulator"
+            --security-opt no-new-privileges -e SERVICES=s3,s3control,sts,iam -e DISABLE_EVENTS=1 -e PERSISTENCE=0 "$emulator"
           emulator_ip=$(docker inspect -f '{{(index .NetworkSettings.Networks "kpcp-recovery-emulator").IPAddress}}' kpcp-recovery-emulator)
           [[ "$emulator_ip" =~ ^(10\.|172\.(1[6-9]|2[0-9]|3[01])\.)[0-9.]+$ ]]
           if ! command -v socat >/dev/null; then
@@ -79,22 +79,85 @@ jobs:
             tail -n 20 "$lab/emulator-loopback.log"
             exit 1
           fi
+          kube_port=6445
           "$cli" cluster create kpcp-recovery --image "$k3s" --servers 1 --agents 0 --no-lb \
-            --kubeconfig-update-default=false --kubeconfig-switch-context=false --wait --timeout 100s \
+            --api-port "127.0.0.1:$kube_port" --kubeconfig-update-default=false --kubeconfig-switch-context=false --wait --timeout 100s \
             --k3s-arg '--disable=traefik@server:0' --k3s-arg '--disable=servicelb@server:0'
           export KUBECONFIG="$lab/management.kubeconfig"
           "$cli" kubeconfig get kpcp-recovery > "$KUBECONFIG"
           context=k3d-kpcp-recovery
+          test "$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}')" = "https://127.0.0.1:$kube_port"
+          kubectl get --raw=/readyz
           gateway=$(docker network inspect k3d-kpcp-recovery --format '{{(index .IPAM.Config 0).Gateway}}')
           api=$(kubectl get service kubernetes -o jsonpath='{.spec.clusterIP}')
           node=$(kubectl get node -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}')
-          export KPCP_CI_GATEWAY="$gateway" KPCP_CI_API="$api" KPCP_CI_NODE="$node"
-          for address in "$gateway" "$api" "$node"; do
+          dns=$(kubectl -n kube-system get service kube-dns -o jsonpath='{.spec.clusterIP}')
+          pod_host=localstack.kpcp.invalid
+          export KPCP_CI_GATEWAY="$gateway" KPCP_CI_API="$api" KPCP_CI_NODE="$node" KPCP_CI_DNS="$dns" KPCP_CI_POD_HOST="$pod_host"
+          for address in "$gateway" "$api" "$node" "$dns"; do
             [[ "$address" =~ ^(10\.|172\.(1[6-9]|2[0-9]|3[01])\.)[0-9.]+$ ]]
           done
+
+          # Answer only cluster names and the exact emulator aliases in this disposable cluster.
+          kubectl -n kube-system get configmap coredns -o json | jq --arg ip "$gateway" --arg host "$pod_host" '
+            .data.Corefile = ".:53 {\n  errors\n  health\n  ready\n  kubernetes cluster.local\n  hosts {\n    \($ip) \($host) 000000000000.\($host)\n    fallthrough\n  }\n}\n"
+          ' | kubectl -n kube-system replace -f -
+          kubectl -n kube-system rollout restart deployment/coredns
+          kubectl -n kube-system rollout status deployment/coredns --timeout=90s
+
           cp "$KUBECONFIG" "$lab/controller.kubeconfig"
           kubectl --kubeconfig "$lab/controller.kubeconfig" config set-cluster "$context" --server "https://$api:443"
           kubectl apply -f config/crd/bases/
+
+          # The host tests share no host network routes. Only two fixed Unix-socket
+          # bridges are reachable from their private loopback namespace.
+          socat "UNIX-LISTEN:$lab/localstack.sock,mode=0600,fork" TCP4:127.0.0.1:4566 &
+          children+=("$!")
+          socat "UNIX-LISTEN:$lab/kubernetes.sock,mode=0600,fork" "TCP4:127.0.0.1:$kube_port" &
+          children+=("$!")
+          printf '%s\n' '127.0.0.1 localhost localhost.localstack.cloud 000000000000.localhost.localstack.cloud' > "$lab/hosts"
+          cat > "$lab/bin/with-test-network" <<'BASH'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          lab=$1 kube_port=$2 uid=$3 gid=$4
+          shift 4
+          ip link set lo up
+          ip -j link show | jq -e 'map(.ifname) == ["lo"]' >/dev/null
+          if ip route get 192.0.2.1 >/dev/null 2>&1 || ip -6 route show default | grep -q .; then
+            echo 'Unexpected route outside the test loopback' >&2
+            exit 1
+          fi
+          mount --bind "$lab/hosts" /etc/hosts
+          mount -o remount,bind,ro /etc/hosts
+          exec setpriv --reuid "$uid" --regid "$gid" --clear-groups --no-new-privs bash -c '
+            set -euo pipefail
+            umask 077
+            lab=$1 kube_port=$2
+            shift 2
+            socat TCP4-LISTEN:4566,bind=127.0.0.1,reuseaddr,fork "UNIX-CONNECT:$lab/localstack.sock" &
+            emulator_pid=$!
+            socat "TCP4-LISTEN:$kube_port,bind=127.0.0.1,reuseaddr,fork" "UNIX-CONNECT:$lab/kubernetes.sock" &
+            api_pid=$!
+            trap "kill $emulator_pid $api_pid 2>/dev/null || true" EXIT
+            curl -fsS --retry 6 --retry-connrefused http://127.0.0.1:4566/_localstack/health |
+              jq -e ".services | [.s3,.s3control,.sts] | all(. == \"available\" or . == \"running\")" >/dev/null
+            kubectl get --raw=/readyz --request-timeout=10s >/dev/null
+            echo "Hosted test process has loopback access to the emulator and Kubernetes only" >&2
+            "$@"
+          ' bash "$lab" "$kube_port" "$@"
+          BASH
+
+          in_test_network() {
+            sudo --non-interactive unshare --net --mount --propagation private env -i \
+              "PATH=$PATH" "KUBECONFIG=$KUBECONFIG" "AWS_EC2_METADATA_DISABLED=true" "CHECKPOINT_DISABLE=1" \
+              "KPCP_TEST_PROVIDER_MIRROR=$lab/terraform-providers" \
+              "KPCP_TEST_LOCALSTACK_ENDPOINT=http://127.0.0.1:4566" "KPCP_TEST_STORAGE_DIR=$lab/storage" \
+              "KPCP_CI_GATEWAY=$gateway" "KPCP_CI_API=$api" "KPCP_CI_NODE=$node" \
+              "KPCP_CI_DNS=$dns" "KPCP_CI_POD_HOST=$pod_host" \
+              "KPCP_E2E_CONFIG=$lab/fixture.json" "KPCP_E2E_EVIDENCE_DIR=$lab/evidence" \
+              "KPCP_RECOVERY_ONLY=1" "KPCP_SOURCE_SHA=$revision" \
+              bash "$lab/bin/with-test-network" "$lab" "$kube_port" "$(id -u)" "$(id -g)" "$@"
+          }
 
           # Extract the released CLI and mirror once for Terraform-owned test bootstrap.
           export DOCKER_CONFIG="$lab/docker-config"
@@ -109,17 +172,14 @@ jobs:
           test -d "$lab/terraform-providers/registry.terraform.io/hashicorp/aws/$provider_version/linux_amd64"
           docker rm "$cid"
           export PATH="$lab/bin:$PATH"
-          terraform version -json | jq -e --arg v "$terraform_version" '.terraform_version == $v'
-          export KPCP_TEST_PROVIDER_MIRROR="$lab/terraform-providers"
+          in_test_network terraform version -json | jq -e --arg v "$terraform_version" '.terraform_version == $v'
           export KPCP_TEST_LOCALSTACK_ENDPOINT=http://127.0.0.1:4566
-          export KPCP_TEST_STORAGE_DIR="$lab/storage"
-          export AWS_EC2_METADATA_DISABLED=true
           # A wrong checksum must fail before any backend work or provider execution.
           mkdir "$lab/bad-lock"
           cp test/fixtures/terraform/aws-compatible-basic/{main.tf,variables.tf,.terraform.lock.hcl} "$lab/bad-lock/"
           sed -i -e '/"zh:/d' -e 's|h1:[^"]*|h1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=|' "$lab/bad-lock/.terraform.lock.hcl"
-          printf 'disable_checkpoint = true\nprovider_installation {\n  filesystem_mirror {\n    path = "%s"\n  }\n}\n' "$KPCP_TEST_PROVIDER_MIRROR" > "$lab/host-mirror.tfrc"
-          if TF_CLI_CONFIG_FILE="$lab/host-mirror.tfrc" terraform -chdir="$lab/bad-lock" init \
+          printf 'disable_checkpoint = true\nprovider_installation {\n  filesystem_mirror {\n    path = "%s"\n  }\n}\n' "$lab/terraform-providers" > "$lab/host-mirror.tfrc"
+          if in_test_network env TF_CLI_CONFIG_FILE="$lab/host-mirror.tfrc" terraform -chdir="$lab/bad-lock" init \
             -backend=false -input=false -lockfile=readonly -no-color > "$lab/bad-lock.log" 2>&1; then
             echo "::error::The unpacked mirror accepted an incorrect lockfile checksum"
             exit 1
@@ -128,7 +188,9 @@ jobs:
             cat "$lab/bad-lock.log"
             exit 1
           fi
-          go test -count=1 -v ./internal/artifacts -run '^TestLocalStackIntegration$' | tee "$lab/native-lock.log"
+          go test -c -o "$lab/bin/artifact-contract.test" ./internal/artifacts
+          (cd internal/artifacts && in_test_network "$lab/bin/artifact-contract.test" \
+            -test.v -test.timeout=10m -test.run='^TestLocalStackIntegration$') 2>&1 | tee "$lab/native-lock.log"
 
           # Reuse the accepted test assertions without reinstating the old harness in main.
           git archive "$revision" api cmd internal config/rbac config/terraform \
@@ -178,6 +240,20 @@ jobs:
                     protocol: TCP
               - to:
                   - ipBlock:
+                      cidr: $KPCP_CI_DNS/32
+                  - namespaceSelector:
+                      matchLabels:
+                        kubernetes.io/metadata.name: kube-system
+                    podSelector:
+                      matchLabels:
+                        k8s-app: kube-dns
+                ports:
+                  - port: 53
+                    protocol: UDP
+                  - port: 53
+                    protocol: TCP
+              - to:
+                  - ipBlock:
                       cidr: $KPCP_CI_API/32
                   - ipBlock:
                       cidr: $KPCP_CI_NODE/32
@@ -189,8 +265,14 @@ jobs:
           EOF
           probe=busybox:1.37.0-musl@sha256:f6a95d611e0a8780fabdb2aec43e31275b2720dfefa3e41b16835bfc42454478
           kubectl -n "$namespace" run egress-check --image="$probe" --restart=Never --command -- sh -ec \
-            "wget -q -T 6 -O /dev/null http://$KPCP_CI_GATEWAY:18080/fixture.git/HEAD; ! wget -q -T 4 -O /dev/null http://$KPCP_CI_GATEWAY:18081/fixture.git/HEAD"
-          kubectl -n "$namespace" wait --for=jsonpath='{.status.phase}'=Succeeded pod/egress-check --timeout=75s
+            "nslookup 000000000000.$KPCP_CI_POD_HOST $KPCP_CI_DNS | grep -F '$KPCP_CI_GATEWAY'
+             wget -q -T 6 -O /dev/null http://$KPCP_CI_GATEWAY:18080/fixture.git/HEAD
+             ! wget -q -T 4 -O /dev/null http://$KPCP_CI_GATEWAY:18081/fixture.git/HEAD"
+          if ! kubectl -n "$namespace" wait --for=jsonpath='{.status.phase}'=Succeeded pod/egress-check --timeout=75s; then
+            kubectl -n "$namespace" logs egress-check
+            kubectl -n "$namespace" describe pod egress-check
+            exit 1
+          fi
           kubectl -n "$namespace" delete pod/egress-check --wait
           BASH
           chmod +x "$lab/bin/admit-namespace"
@@ -217,8 +299,24 @@ jobs:
               '\tvar target corev1.Namespace',
           )
           replace("e2e/deployment_test.go", "ImagePullPolicy: corev1.PullNever", "ImagePullPolicy: corev1.PullIfNotPresent")
-          replace("test/tools/localstack-fault/main.go", 'address != "127.0.0.1" {',
+          relay = "test/tools/localstack-fault/main.go"
+          replace(relay, 'address != "127.0.0.1" {',
                   'address != "127.0.0.1" && address != os.Getenv("KPCP_CI_GATEWAY") {')
+          replace(
+              relay, '\tbucket, _, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/"), "/")',
+              '\tif bucket, ok := strings.CutPrefix(r.URL.Path, "/v20180820/tags/arn:aws:s3:::"); ok {\n'
+              '\t\tif r.Header.Get("X-Amz-Account-Id") != "000000000000" || strings.Contains(bucket, "/") {\n'
+              '\t\t\treturn false\n'
+              '\t\t}\n'
+              '\t\tswitch r.Method {\n'
+              '\t\tcase http.MethodGet, http.MethodPut, http.MethodDelete:\n'
+              '\t\t\treturn bucket == owner || strings.HasPrefix(bucket, owner+"-")\n'
+              '\t\tdefault:\n'
+              '\t\t\treturn false\n'
+              '\t\t}\n'
+              '\t}\n'
+              '\tbucket, _, _ := strings.Cut(strings.TrimPrefix(r.URL.Path, "/"), "/")',
+          )
           PY
           go -C "$lab/source" build -o "$lab/bin/fault-relay" ./test/tools/localstack-fault
           "$lab/bin/fault-relay" -listen "$gateway:14566" -upstream "$KPCP_TEST_LOCALSTACK_ENDPOINT" \
@@ -227,19 +325,19 @@ jobs:
           test "$(curl -sS --retry-connrefused --retry 4 -o /dev/null -w '%{http_code}' "http://$gateway:14566/unowned")" = 403
 
           jq -n --arg lab "$lab" --arg context "$context" --arg runner "$runner" --arg controller "$controller" \
-            --arg gateway "$gateway" --arg normal "$normal" --arg partial "$partial" '{
+            --arg gateway "$gateway" --arg pod_endpoint "http://$pod_host:14566" \
+            --arg normal "$normal" --arg partial "$partial" '{
               TimeoutSeconds: 1740,
               Kubeconfig: ($lab + "/management.kubeconfig"), Context: $context,
               ControllerKubeconfig: ($lab + "/controller.kubeconfig"), ControllerImage: $controller,
-              RunnerImage: $runner, HostEndpoint: "http://127.0.0.1:4566", PodEndpoint: ("http://" + $gateway + ":14566"),
+              RunnerImage: $runner, HostEndpoint: "http://127.0.0.1:4566", PodEndpoint: $pod_endpoint,
               SourceURL: ("http://" + $gateway + ":18080/fixture.git"), SourceRevision: $normal, SourcePath: ".",
               FinalSafetyPartialRevision: $partial, FinalSafetyPartialPath: ".",
               TransportScopeFile: ($lab + "/scope"), FinalSafetyFaultFile: ($lab + "/fault.json")
             }' > "$lab/fixture.json"
-          export KPCP_E2E_CONFIG="$lab/fixture.json" KPCP_RECOVERY_ONLY=1 KPCP_SOURCE_SHA="$revision"
-          export KPCP_E2E_EVIDENCE_DIR="$lab/evidence"
-          if ! go -C "$lab/source" test ./e2e -v -count=1 -timeout=32m \
-            -run '^TestLifecycle$/^FinalSafety$/^(F01_|F02_F03_|E04_|E05_|F04_)' | tee "$lab/recovery.log"; then
+          go -C "$lab/source" test -c -o "$lab/bin/recovery.test" ./e2e
+          if ! (cd "$lab/source/e2e" && in_test_network "$lab/bin/recovery.test" -test.v -test.timeout=32m \
+            -test.run='^TestLifecycle$/^FinalSafety$/^(F01_|F02_F03_|E04_|E05_|F04_)') 2>&1 | tee "$lab/recovery.log"; then
             tail -n 20 "$lab/relay.log"
             kubectl get pods,jobs,terraformruns -A
             exit 1
@@ -278,12 +376,15 @@ jobs:
           assert one("recovery-state-drift-rejected")["injectedSerial"] > one("recovery-state-drift-rejected")["originalSerial"]
           one("recovery-runner-ownership")
           assert "PASS: TestLocalStackIntegration/TerraformBackendLock" in (root / "native-lock.log").read_text()
+          for transcript in ("native-lock.log", "recovery.log"):
+              assert "Hosted test process has loopback access to the emulator and Kubernetes only" in (root / transcript).read_text()
           assert "namespace default-deny and allowed fixture route verified" in (root / "recovery.log").read_text()
           result = {
               "runID": os.environ["GITHUB_RUN_ID"], "sourceRevision": revision, "historicalDriver": driver,
               "images": {"controller": controller, "runner": runner, "emulator": emulator},
               "terraformVersion": terraform, "providerVersion": provider, "nativeS3Lock": True,
-              "isolatedNetwork": True, "immutableEvidence": True, "runnerIdentityIsolation": True, "invalidLockRejected": True,
+              "isolatedNetwork": True, "hostLoopbackOnly": True, "immutableEvidence": True,
+              "runnerIdentityIsolation": True, "invalidLockRejected": True,
               "recovery": cases, "testTranscriptSHA256": hashlib.sha256((root / "recovery.log").read_bytes()).hexdigest(),
           }
           (root / "recovery-receipt.json").write_text(json.dumps(result, indent=2) + "\n")
