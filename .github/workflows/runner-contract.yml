@@ -96,7 +96,7 @@ jobs:
             exit 1
           fi
           dns=$(kubectl -n kube-system get service kube-dns -o jsonpath='{.spec.clusterIP}')
-          pod_host=localstack.kpcp.invalid
+          pod_host=localstack.kpcp.test
           export KPCP_CI_GATEWAY="$gateway" KPCP_CI_API="$api" KPCP_CI_NODE="$node" KPCP_CI_DNS="$dns" KPCP_CI_POD_HOST="$pod_host"
           for address in "$gateway" "$api" "$node" "$dns"; do
             [[ "$address" =~ ^(10\.|172\.(1[6-9]|2[0-9]|3[01])\.)[0-9.]+$ ]]
@@ -127,10 +127,32 @@ jobs:
           node_filter -C FORWARD -o eth0 -j KPCP_TEST_EGRESS
           echo "Disposable Kubernetes node forwarding is restricted to the approved emulator and Git routes."
 
-          # Answer only cluster names and the exact emulator aliases in this disposable cluster.
-          kubectl -n kube-system get configmap coredns -o json | jq --arg ip "$gateway" --arg host "$pod_host" '
-            .data.Corefile = ".:53 {\n  errors\n  health\n  ready\n  kubernetes cluster.local\n  hosts {\n    \($ip) \($host) 000000000000.\($host)\n    fallthrough\n  }\n}\n"
-          ' | kubectl -n kube-system replace -f -
+          # Refuse external DNS names and give the emulator aliases complete
+          # A/AAAA responses for the resolver used inside the Runner container.
+          cat > "$lab/Corefile" <<EOF
+          .:53 {
+            errors
+            health
+            ready
+            template IN ANY {
+              rcode NXDOMAIN
+            }
+          }
+          cluster.local:53 {
+            kubernetes cluster.local
+          }
+          $pod_host:53 {
+            hosts {
+              $gateway $pod_host 000000000000.$pod_host
+            }
+            template IN AAAA {
+              rcode NOERROR
+            }
+          }
+          EOF
+          kubectl -n kube-system get configmap coredns -o json |
+            jq --rawfile corefile "$lab/Corefile" '.data.Corefile = $corefile' |
+            kubectl -n kube-system replace -f -
           kubectl -n kube-system rollout restart deployment/coredns
           kubectl -n kube-system rollout status deployment/coredns --timeout=90s
 
@@ -296,11 +318,16 @@ jobs:
           kubectl -n "$namespace" run egress-check --image="$probe" --restart=Never \
             --overrides='{"spec":{"automountServiceAccountToken":false}}' --command -- sh -ec '
             gateway=$1 host=$2 dns=$3
-            nslookup -type=A "000000000000.$host" "$dns" | grep -F "$gateway"
+            for name in "$host" "000000000000.$host"; do
+              nslookup -type=A "$name" "$dns" | grep -F "$gateway"
+            done
             for attempt in 1 2 3 4 5 6; do
               if wget -T 4 -O /dev/null "http://$gateway:18080/fixture.git/HEAD"; then
-                reply=$(wget -S -T 4 -O /dev/null "http://$host:14566/unowned" 2>&1 || true)
-                printf "%s\n" "$reply" | grep "403 Forbidden"
+                for address in "$gateway" "$host" "000000000000.$host"; do
+                  reply=$(wget -S -T 4 -O /dev/null "http://$address:14566/unowned" 2>&1 || true)
+                  printf "%s\n" "$reply"
+                  printf "%s\n" "$reply" | grep -q "403 Forbidden"
+                done
                 if ! wget -T 2 -O /dev/null "http://$gateway:18081/fixture.git/HEAD"; then
                   echo "Required routes reached and forbidden route denied"
                   exit 0
@@ -313,7 +340,9 @@ jobs:
             done
             exit 1
           ' sh "$KPCP_CI_GATEWAY" "$KPCP_CI_POD_HOST" "$KPCP_CI_DNS"
-          if ! kubectl -n "$namespace" wait --for=jsonpath='{.status.phase}'=Succeeded pod/egress-check --timeout=75s; then
+          exit_code='{.status.containerStatuses[0].state.terminated.exitCode}'
+          if ! kubectl -n "$namespace" wait --for="jsonpath=$exit_code" pod/egress-check --timeout=75s ||
+             [[ "$(kubectl -n "$namespace" get pod egress-check -o "jsonpath=$exit_code")" != 0 ]]; then
             kubectl -n "$namespace" logs egress-check
             kubectl -n "$namespace" describe pod egress-check
             exit 1
