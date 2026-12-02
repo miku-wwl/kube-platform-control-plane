@@ -294,22 +294,25 @@ jobs:
           EOF
           probe=busybox:1.37.0-musl@sha256:f6a95d611e0a8780fabdb2aec43e31275b2720dfefa3e41b16835bfc42454478
           kubectl -n "$namespace" run egress-check --image="$probe" --restart=Never \
-            --overrides='{"spec":{"automountServiceAccountToken":false}}' --command -- sh -ec \
-            "nslookup -type=A 000000000000.$KPCP_CI_POD_HOST $KPCP_CI_DNS | grep -F '$KPCP_CI_GATEWAY'
-             for attempt in 1 2 3 4 5 6; do
-               if wget -T 4 -O /dev/null http://$KPCP_CI_GATEWAY:18080/fixture.git/HEAD; then
-                 echo 'Allowed Git route reached'
-                 if ! wget -T 2 -O /dev/null http://$KPCP_CI_GATEWAY:18081/fixture.git/HEAD; then
-                   echo 'Forbidden test route denied'
-                   exit 0
-                 fi
-                 echo 'Forbidden port remained reachable'
-               else
-                 echo 'Allowed port is not ready yet'
-               fi
-               sleep 2
-             done
-             exit 1"
+            --overrides='{"spec":{"automountServiceAccountToken":false}}' --command -- sh -ec '
+            gateway=$1 host=$2 dns=$3
+            nslookup -type=A "000000000000.$host" "$dns" | grep -F "$gateway"
+            for attempt in 1 2 3 4 5 6; do
+              if wget -T 4 -O /dev/null "http://$gateway:18080/fixture.git/HEAD"; then
+                reply=$(wget -S -T 4 -O /dev/null "http://$host:14566/unowned" 2>&1 || true)
+                printf "%s\n" "$reply" | grep "403 Forbidden"
+                if ! wget -T 2 -O /dev/null "http://$gateway:18081/fixture.git/HEAD"; then
+                  echo "Required routes reached and forbidden route denied"
+                  exit 0
+                fi
+                echo "Forbidden port remained reachable"
+              else
+                echo "Allowed port is not ready yet"
+              fi
+              sleep 2
+            done
+            exit 1
+          ' sh "$KPCP_CI_GATEWAY" "$KPCP_CI_POD_HOST" "$KPCP_CI_DNS"
           if ! kubectl -n "$namespace" wait --for=jsonpath='{.status.phase}'=Succeeded pod/egress-check --timeout=75s; then
             kubectl -n "$namespace" logs egress-check
             kubectl -n "$namespace" describe pod egress-check
@@ -342,6 +345,12 @@ jobs:
               '\tvar target corev1.Namespace',
           )
           replace("e2e/deployment_test.go", "ImagePullPolicy: corev1.PullNever", "ImagePullPolicy: corev1.PullIfNotPresent")
+          replace(
+              "e2e/final_safety_test.go",
+              'func (h *finalSafetyHarness) group(t *testing.T, selected, gate, name string, run func(*testing.T)) {\n',
+              'func (h *finalSafetyHarness) group(t *testing.T, selected, gate, name string, run func(*testing.T)) {\n'
+              '\tif t.Failed() {\n\t\treturn\n\t}\n',
+          )
           relay = "test/tools/localstack-fault/main.go"
           replace(relay, 'address != "127.0.0.1" {',
                   'address != "127.0.0.1" && address != os.Getenv("KPCP_CI_GATEWAY") {')
@@ -383,6 +392,17 @@ jobs:
             -test.run='^TestLifecycle$/^FinalSafety$/^(F01_|F02_F03_|E04_|E05_|F04_)') 2>&1 | tee "$lab/recovery.log"; then
             tail -n 20 "$lab/relay.log"
             kubectl get pods,jobs,terraformruns -A
+            if [[ -f "$lab/scope" ]]; then
+              namespace=$(cat "$lab/scope")
+              [[ "$namespace" =~ ^kpcp-[0-9]+$ ]]
+              kubectl -n "$namespace" get terraformruns -o json | jq -c '
+                .items[] | {name: .metadata.name, status: (.status | {phase, executionOutcome, conditions})}'
+              while IFS= read -r pod; do
+                echo "Runner terminal summary for $pod"
+                kubectl -n "$namespace" logs "$pod" -c terraform-runner --tail=30 --request-timeout=8s |
+                  jq -Rc 'fromjson? | {operation, executionOutcome, error}' || true
+              done < <(kubectl -n "$namespace" get pods -l platform.example.io/terraform-run-uid -o name | head -n 4)
+            fi
             tail -n 8 "$lab/git-18080.log" "$lab/git-18081.log"
             node_filter -nvxL KPCP_TEST_EGRESS
             exit 1
@@ -431,7 +451,7 @@ jobs:
               "runID": os.environ["GITHUB_RUN_ID"], "sourceRevision": revision, "historicalDriver": driver,
               "images": {"controller": controller, "runner": runner, "emulator": emulator},
               "terraformVersion": terraform, "providerVersion": provider, "nativeS3Lock": True,
-              "isolatedNetwork": True, "nodeEgressFence": True, "hostLoopbackOnly": True, "immutableEvidence": True,
+              "isolatedNetwork": True, "nodeEgressFenceInstalled": True, "hostLoopbackOnly": True, "immutableEvidence": True,
               "runnerIdentityIsolation": True, "invalidLockRejected": True,
               "recovery": cases, "testTranscriptSHA256": hashlib.sha256((root / "recovery.log").read_bytes()).hexdigest(),
           }
