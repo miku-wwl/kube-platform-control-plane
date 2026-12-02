@@ -100,7 +100,11 @@ jobs:
           docker pull --platform linux/amd64 "$runner"
           cid=$(docker create "$runner")
           docker cp "$cid:/bin/terraform" "$lab/bin/terraform"
-          docker cp "$cid:/opt/kpcp/terraform-providers" "$lab/"
+          # Restore directory modes after extraction so the non-root client can
+          # populate the disposable mirror before it becomes read-only.
+          docker cp "$cid:/opt/kpcp/terraform-providers" - | \
+            tar --extract --directory "$lab" --no-same-owner --delay-directory-restore
+          test -d "$lab/terraform-providers/registry.terraform.io/hashicorp/aws/$provider_version/linux_amd64"
           docker rm "$cid"
           export PATH="$lab/bin:$PATH"
           terraform version -json | jq -e --arg v "$terraform_version" '.terraform_version == $v'
@@ -118,7 +122,10 @@ jobs:
             echo "::error::The unpacked mirror accepted an incorrect lockfile checksum"
             exit 1
           fi
-          grep -qi 'checksum' "$lab/bad-lock.log"
+          if ! grep -qi 'checksum' "$lab/bad-lock.log"; then
+            cat "$lab/bad-lock.log"
+            exit 1
+          fi
           go test -count=1 -v ./internal/artifacts -run '^TestLocalStackIntegration$' | tee "$lab/native-lock.log"
 
           # Reuse the accepted test assertions without reinstating the old harness in main.
