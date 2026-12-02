@@ -104,19 +104,28 @@ jobs:
 
           # Fence Pod traffic at the disposable node's external interface.
           # Image pulls originate on the node. Only workload forwarding is fenced.
-          pod_cidr=$(kubectl get node -o jsonpath='{.items[0].spec.podCIDR}')
-          [[ "$pod_cidr" =~ ^10\.42\.[0-9]{1,3}\.0/24$ ]]
-          test "$(docker network inspect -f '{{.EnableIPv6}}' k3d-kpcp-recovery)" = false
           node_pid=$(docker inspect -f '{{.State.Pid}}' k3d-kpcp-recovery-server-0)
-          [[ "$node_pid" =~ ^[1-9][0-9]+$ ]]
-          node_filter() {
-            sudo --non-interactive nsenter --target "$node_pid" --net /usr/sbin/iptables -w 5 "$@"
+          [[ "$node_pid" =~ ^[1-9][0-9]*$ ]]
+          node_namespace() {
+            sudo --non-interactive nsenter --target "$node_pid" --net "$@"
           }
+          node_filter() {
+            node_namespace /usr/sbin/iptables -w 5 "$@"
+          }
+          route=$(node_namespace /usr/sbin/ip -o route get "$gateway")
+          if [[ "$route" != *" dev eth0 "* ]]; then
+            echo "Unexpected test node route: $route" >&2
+            exit 1
+          fi
+          if [[ -n "$(node_namespace /usr/sbin/ip -6 route show default)" ]]; then
+            node_namespace /usr/sbin/ip6tables -w 5 -I FORWARD 1 -o eth0 -j REJECT
+          fi
           node_filter -N KPCP_TEST_EGRESS
           node_filter -A KPCP_TEST_EGRESS -d "$gateway/32" -p tcp -m multiport --dports 14566,18080 -j RETURN
           node_filter -A KPCP_TEST_EGRESS -j REJECT
-          node_filter -I FORWARD 1 -s "$pod_cidr" -o eth0 -j KPCP_TEST_EGRESS
-          node_filter -C FORWARD -s "$pod_cidr" -o eth0 -j KPCP_TEST_EGRESS
+          node_filter -I FORWARD 1 -o eth0 -j KPCP_TEST_EGRESS
+          node_filter -C FORWARD -o eth0 -j KPCP_TEST_EGRESS
+          echo "Disposable Kubernetes node forwarding is restricted to the approved emulator and Git routes."
 
           # Answer only cluster names and the exact emulator aliases in this disposable cluster.
           kubectl -n kube-system get configmap coredns -o json | jq --arg ip "$gateway" --arg host "$pod_host" '
@@ -379,7 +388,7 @@ jobs:
             exit 1
           fi
 
-          node_filter -C FORWARD -s "$pod_cidr" -o eth0 -j KPCP_TEST_EGRESS
+          node_filter -C FORWARD -o eth0 -j KPCP_TEST_EGRESS
           node_filter -nvxL KPCP_TEST_EGRESS
 
           python3 - "$lab" "$revision" "$controller" "$runner" "$terraform_version" "$provider_version" "$historical" "$emulator" <<'PY'
