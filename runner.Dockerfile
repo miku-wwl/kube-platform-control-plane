@@ -29,8 +29,23 @@ RUN set -eu; \
     test -L .terraform/providers/registry.terraform.io/hashicorp/aws/6.74.0/linux_amd64
 
 FROM alpine:3.24.4@sha256:0f49f331d9212aff11b932863be4eb01cdf962969aa86dab7d1ee21ac6f5f52b
-RUN apk add --no-cache ca-certificates git openssh-client-default \
-    libcrypto3=3.5.9-r2 libssl3=3.5.9-r2 zlib=1.4-r0
+# The signed patch packages may reach the CDN before every APK index.
+RUN set -eu; \
+    mkdir /tmp/openssl-apks; \
+    cd /tmp/openssl-apks; \
+    mirror=https://dl-cdn.alpinelinux.org/alpine/v3.24/main/x86_64; \
+    wget -q "$mirror/libcrypto3-3.5.9-r2.apk" -O libcrypto3-3.5.9-r2.apk; \
+    wget -q "$mirror/libssl3-3.5.9-r2.apk" -O libssl3-3.5.9-r2.apk; \
+    printf '%s\n' \
+      'aeefa2c86329553f6303cec6eeff7a36fd4045828ad94116d6a0cbf1e3d1fef5  libcrypto3-3.5.9-r2.apk' \
+      'd7650314d10804e342c36b73f7258c3420376933689ebe985a65627767666daa  libssl3-3.5.9-r2.apk' \
+      | sha256sum -c -; \
+    apk verify libcrypto3-3.5.9-r2.apk libssl3-3.5.9-r2.apk; \
+    apk add --no-cache ca-certificates git openssh-client-default zlib=1.4-r0 \
+      ./libcrypto3-3.5.9-r2.apk ./libssl3-3.5.9-r2.apk; \
+    rm libcrypto3-3.5.9-r2.apk libssl3-3.5.9-r2.apk; \
+    cd /; \
+    rmdir /tmp/openssl-apks
 COPY --from=provider-mirror /bin/terraform /bin/terraform
 COPY config/terraform/LICENSE-upstream /licenses/Terraform
 COPY --from=provider-mirror /opt/kpcp/terraform-providers /opt/kpcp/terraform-providers
