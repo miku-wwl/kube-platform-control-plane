@@ -1,0 +1,8 @@
+node_modules/
+dist/
+coverage/
+**/__screenshots__/
+/src/routeTree.gen.ts
+/pnpm-lock.yaml
+/LICENSE-shadcn-admin
+.vitest-attachments/

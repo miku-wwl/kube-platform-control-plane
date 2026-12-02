@@ -1,6 +1,6 @@
 # Development
 
-Use the Go version in [go.mod](../go.mod), Node.js with npm, Python 3 and
+Use the Go version in [go.mod](../go.mod), Node.js 24 with the pnpm version in [web/package.json](../web/package.json), Python 3 and
 Terraform 1.17.2. Run the checks from a clean checkout so Go's package
 wildcard covers repository packages.
 
@@ -11,10 +11,12 @@ go test ./... -count=1
 go test -race ./...
 go vet ./...
 go build ./...
-npm --prefix web ci
-npm --prefix web test
-npm --prefix web run typecheck
-npm --prefix web run build
+pnpm --dir web install --frozen-lockfile
+pnpm --dir web exec playwright install chromium
+pnpm --dir web typecheck
+pnpm --dir web lint
+pnpm --dir web test
+pnpm --dir web build
 terraform fmt -check -recursive
 python scripts/check_markdown_links.py
 ```
@@ -26,10 +28,10 @@ For each of the [bootstrap](../config/terraform/localstack-bootstrap/) and
 from [`api/v1alpha1`](../api/v1alpha1/) with controller-gen v0.16.5.
 
 Run `go run ./cmd/platform-api` against the supplied management kubeconfig,
-then `npm --prefix web run dev` in a separate terminal. The API binds
+then `pnpm --dir web dev` in a separate terminal. The API binds
 to `127.0.0.1:8090` and Vite to `127.0.0.1:5173`. Set
 `AI_PROVIDER=deterministic` for local drafting.
-[API write boundaries](architecture.md#api-write-boundaries)
+[Console guide](console.md) · [API write boundaries](architecture.md#api-write-boundaries)
 
 ## Container release
 

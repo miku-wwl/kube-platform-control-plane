@@ -55,11 +55,35 @@ digests and the build source.
 
 The [deployment guide](docs/deployment.md) covers external LocalStack,
 target credentials, retained storage, and the EnvironmentClass. The
-[development guide](docs/development.md) covers the optional Console and API,
-local checks, and image releases.
+[development guide](docs/development.md) covers local checks and image releases.
 
 [Architecture and API contracts](docs/architecture.md) ·
 [Release acceptance and known limitations](docs/release.md)
+
+## Console V2
+
+Console V2 was rebuilt from the full shadcn-admin source at
+`0b401cae16ef309cf79a1fe1638f46c4778f06fa`. It uses React, TypeScript, Vite,
+Tailwind, Radix UI and TanStack Router, Query and Table. Operators can browse
+environments, draft intent, manage classes, approve an exact Terraform Plan,
+and inspect fenced Recovery and Halter Valkey state.
+[Pinned upstream source](https://github.com/satnaing/shadcn-admin/tree/0b401cae16ef309cf79a1fe1638f46c4778f06fa)
+
+| Environment inventory | Exact Plan review |
+| --- | --- |
+| ![Console environment inventory dashboard](docs/images/console-dashboard.png) | ![Console Plan evidence and approval](docs/images/console-plan-review.png) |
+
+Both captures use the existing Go HTTP handlers with an isolated, in-memory
+Kubernetes fixture. The Console acceptance scored **94/100** for visual
+fidelity. It passed 40 frontend tests, 15 browser scenarios and a direct
+production deep-link refresh. The v0.3.4 deployment pins remain compatible.
+Start with Node.js 24 and `pnpm --dir web install --frozen-lockfile`.
+[Local setup, same-origin API and limits](docs/console.md) ·
+[GitHub Actions CI](https://github.com/miku-wwl/kube-platform-control-plane/actions/workflows/ci.yml)
+
+[Console V2 release](https://github.com/miku-wwl/kube-platform-control-plane/releases/tag/console/v2.0.0) ·
+[Visual report with all 12 comparisons (PDF)](https://github.com/miku-wwl/kube-platform-control-plane/releases/download/console/v2.0.0/console-v2-visual-review.pdf) ·
+[Full gallery and evidence (ZIP)](https://github.com/miku-wwl/kube-platform-control-plane/releases/download/console/v2.0.0/console-v2-visual-review.zip)
 
 ## Engineering acceptance
 

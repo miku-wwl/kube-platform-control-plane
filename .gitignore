@@ -19,6 +19,10 @@ coverage.html
 /web/node_modules/
 /web/dist/
 /web/*.tsbuildinfo
+/web/coverage/
+/web/playwright-report/
+/web/test-results/
+/web/**/__screenshots__/
 
 # Private lab inputs and machine-local outputs
 .env
@@ -35,3 +39,4 @@ coverage.html
 *.oci.tar.gz
 __pycache__/
 *.pyc
+/web/.vitest-attachments/

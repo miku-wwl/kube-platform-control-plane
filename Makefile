@@ -2,22 +2,23 @@
 
 build:
 	go build ./...
-	npm --prefix web run build
+	pnpm --dir web build
 
 test:
 	go test ./... -count=1
-	npm --prefix web test
+	pnpm --dir web test
 
 race:
 	go test -race ./...
 
 lint:
 	go vet ./...
-	npm --prefix web run typecheck
+	pnpm --dir web typecheck
+	pnpm --dir web lint
 	python scripts/check_markdown_links.py
 
 api:
 	go run ./cmd/platform-api
 
 web:
-	npm --prefix web run dev
+	pnpm --dir web dev
