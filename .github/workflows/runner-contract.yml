@@ -63,9 +63,20 @@ jobs:
           docker network create --internal kpcp-recovery-emulator
           test "$(docker network inspect -f '{{.Internal}}' kpcp-recovery-emulator)" = true
           docker run -d --name kpcp-recovery-emulator --network kpcp-recovery-emulator \
-            --publish 127.0.0.1:4566:4566 --security-opt no-new-privileges \
-            -e SERVICES=s3,sts,iam -e DISABLE_EVENTS=1 -e PERSISTENCE=0 "$emulator"
-          curl -fsS --retry-connrefused --retry 30 --retry-delay 2 http://127.0.0.1:4566/_localstack/health
+            --security-opt no-new-privileges -e SERVICES=s3,sts,iam -e DISABLE_EVENTS=1 -e PERSISTENCE=0 "$emulator"
+          emulator_ip=$(docker inspect -f '{{(index .NetworkSettings.Networks "kpcp-recovery-emulator").IPAddress}}' kpcp-recovery-emulator)
+          [[ "$emulator_ip" =~ ^(10\.|172\.(1[6-9]|2[0-9]|3[01])\.)[0-9.]+$ ]]
+          if ! command -v socat >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends socat
+          fi
+          socat TCP-LISTEN:4566,bind=127.0.0.1,reuseaddr,fork "TCP:$emulator_ip:4566" > "$lab/emulator-loopback.log" 2>&1 &
+          children+=("$!")
+          if ! curl -fsS --retry-all-errors --retry 30 --retry-delay 2 http://127.0.0.1:4566/_localstack/health; then
+            docker logs --tail 50 kpcp-recovery-emulator
+            tail -n 20 "$lab/emulator-loopback.log"
+            exit 1
+          fi
           "$cli" cluster create kpcp-recovery --image "$k3s" --servers 1 --agents 0 --no-lb \
             --kubeconfig-update-default=false --kubeconfig-switch-context=false --wait --timeout 100s \
             --k3s-arg '--disable=traefik@server:0' --k3s-arg '--disable=servicelb@server:0'
