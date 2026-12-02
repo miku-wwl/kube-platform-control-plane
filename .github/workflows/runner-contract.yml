@@ -1,0 +1,265 @@
+name: Runner release contracts
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  contracts:
+    if: github.repository == 'miku-wwl/kube-platform-control-plane' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Verify upgraded Runner against an isolated S3 emulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          umask 077
+          lab="$RUNNER_TEMP/runner-release"
+          mkdir -p "$lab"/{source,driver,web,bin,evidence,storage}
+          lock="$GITHUB_WORKSPACE/config/images.lock.json"
+          revision=$(jq -er .sourceRevision "$lock")
+          runner=$(jq -er .images.runner "$lock")
+          controller=$(jq -er .images.controller "$lock")
+          terraform_version=$(jq -er .runnerTerraformVersion "$lock")
+          provider_version=$(jq -er .runnerAWSProviderVersion "$lock")
+          [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$runner" =~ ^ghcr.io/miku-wwl/kpcp-runner@sha256:[0-9a-f]{64}$ ]]
+          [[ "$controller" =~ ^ghcr.io/miku-wwl/kpcp-controller@sha256:[0-9a-f]{64}$ ]]
+          [[ "$terraform_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          historical=6e4af7139b11c1528e56f49636cf3b0224b3171c
+          for commit in "$revision" "$historical"; do git fetch --no-tags --depth=1 origin "$commit"; done
+
+          cli="$lab/bin/k3d"
+          curl -fsSL --retry 3 https://github.com/k3d-io/k3d/releases/download/v5.9.0/k3d-linux-amd64 -o "$cli"
+          echo "06d8f25bc3a971c4eb29e0ff08429b180402db0f4dec838c9eac427e296800a0  $cli" | sha256sum --check
+          chmod +x "$cli"
+          k3s=ghcr.io/k3s-io/k3s:v1.36.6-k3s1@sha256:88d3fac10eb4a429d3c5275f4868fe4b13620f6bbca5bdb5dca0627ac76ae2a0
+          emulator=localstack/localstack:4.14.0@sha256:75ba7a4bda54a3020019fba23e99c61bbff7dbf23eea12919e5b75b15c6f03f2
+          children=()
+          cleanup() {
+            status=$?
+            trap - EXIT
+            for pid in "${children[@]}"; do kill "$pid" 2>/dev/null || true; done
+            "$cli" cluster delete kpcp-recovery || status=1
+            docker rm -f kpcp-recovery-emulator || status=1
+            docker network rm kpcp-recovery-emulator || status=1
+            if (( status == 0 )); then
+              jq '.cleanup = "verified"' "$lab/recovery-receipt.json" > "$RUNNER_TEMP/recovery-receipt.json"
+            fi
+            exit "$status"
+          }
+          trap cleanup EXIT
+
+          docker network create --internal kpcp-recovery-emulator
+          test "$(docker network inspect -f '{{.Internal}}' kpcp-recovery-emulator)" = true
+          docker run -d --name kpcp-recovery-emulator --network kpcp-recovery-emulator \
+            --publish 127.0.0.1:4566:4566 --security-opt no-new-privileges \
+            -e SERVICES=s3,sts,iam -e DISABLE_EVENTS=1 -e PERSISTENCE=0 "$emulator"
+          curl -fsS --retry-connrefused --retry 30 --retry-delay 2 http://127.0.0.1:4566/_localstack/health
+          "$cli" cluster create kpcp-recovery --image "$k3s" --servers 1 --agents 0 --no-lb \
+            --kubeconfig-update-default=false --kubeconfig-switch-context=false --wait --timeout 100s \
+            --k3s-arg '--disable=traefik@server:0' --k3s-arg '--disable=servicelb@server:0'
+          export KUBECONFIG="$lab/management.kubeconfig"
+          "$cli" kubeconfig get kpcp-recovery > "$KUBECONFIG"
+          context=k3d-kpcp-recovery
+          gateway=$(docker network inspect k3d-kpcp-recovery --format '{{(index .IPAM.Config 0).Gateway}}')
+          api=$(kubectl get service kubernetes -o jsonpath='{.spec.clusterIP}')
+          node=$(kubectl get node -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}')
+          export KPCP_CI_GATEWAY="$gateway" KPCP_CI_API="$api" KPCP_CI_NODE="$node"
+          for address in "$gateway" "$api" "$node"; do
+            [[ "$address" =~ ^(10\.|172\.(1[6-9]|2[0-9]|3[01])\.)[0-9.]+$ ]]
+          done
+          cp "$KUBECONFIG" "$lab/controller.kubeconfig"
+          kubectl --kubeconfig "$lab/controller.kubeconfig" config set-cluster "$context" --server "https://$api:443"
+          kubectl apply -f config/crd/bases/
+
+          # Extract the released CLI and mirror once for Terraform-owned test bootstrap.
+          export DOCKER_CONFIG="$lab/docker-config"
+          mkdir "$DOCKER_CONFIG"
+          docker pull --platform linux/amd64 "$runner"
+          cid=$(docker create "$runner")
+          docker cp "$cid:/bin/terraform" "$lab/bin/terraform"
+          docker cp "$cid:/opt/kpcp/terraform-providers" "$lab/"
+          docker rm "$cid"
+          export PATH="$lab/bin:$PATH"
+          terraform version -json | jq -e --arg v "$terraform_version" '.terraform_version == $v'
+          export KPCP_TEST_PROVIDER_MIRROR="$lab/terraform-providers"
+          export KPCP_TEST_LOCALSTACK_ENDPOINT=http://127.0.0.1:4566
+          export KPCP_TEST_STORAGE_DIR="$lab/storage"
+          export AWS_EC2_METADATA_DISABLED=true
+          go test -count=1 -v ./internal/artifacts -run '^TestLocalStackIntegration$' | tee "$lab/native-lock.log"
+
+          # Reuse the accepted test assertions without reinstating the old harness in main.
+          git archive "$revision" api cmd internal config/rbac config/terraform \
+            test/fixtures/terraform/aws-compatible-basic go.mod go.sum | tar -x -C "$lab/source"
+          git archive "$historical" e2e test/tools/localstack-fault \
+            test/fixtures/terraform/aws-compatible-partial | tar -x -C "$lab/source"
+          fixture="$lab/driver"
+          cp "$lab/source/test/fixtures/terraform/aws-compatible-basic/"{main.tf,variables.tf,kpcp-module.json,.terraform.lock.hcl} "$fixture/"
+          git -C "$fixture" init --quiet --initial-branch=main
+          git -C "$fixture" -c user.name='KPCP CI fixture' -c user.email='fixture@example.invalid' add -- main.tf variables.tf kpcp-module.json .terraform.lock.hcl
+          git -C "$fixture" -c user.name='KPCP CI fixture' -c user.email='fixture@example.invalid' commit -qm 'Fixed S3 fixture'
+          normal=$(git -C "$fixture" rev-parse HEAD)
+          git -C "$fixture" switch -qc partial
+          cp "$lab/source/test/fixtures/terraform/aws-compatible-partial/extra.tf" "$fixture/"
+          git -C "$fixture" add -- extra.tf
+          git -C "$fixture" -c user.name='KPCP CI fixture' -c user.email='fixture@example.invalid' commit -qm 'Dependent bucket for partial mutations'
+          partial=$(git -C "$fixture" rev-parse HEAD)
+          git clone --quiet --bare "$fixture" "$lab/web/fixture.git"
+          git -C "$lab/web/fixture.git" update-server-info
+          for port in 18080 18081; do
+            python3 -m http.server "$port" --bind "$gateway" --directory "$lab/web" > "$lab/git-$port.log" 2>&1 &
+            children+=("$!")
+            curl -fsS --retry-connrefused --retry 5 "http://$gateway:$port/fixture.git/HEAD" >/dev/null
+          done
+
+          cat > "$lab/bin/admit-namespace" <<'BASH'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          namespace=$1
+          [[ "$namespace" =~ ^kpcp-[0-9]+$ ]]
+          kubectl -n "$namespace" apply -f - <<EOF
+          apiVersion: networking.k8s.io/v1
+          kind: NetworkPolicy
+          metadata:
+            name: recovery-test-egress
+          spec:
+            podSelector: {}
+            policyTypes: [Egress]
+            egress:
+              - to:
+                  - ipBlock:
+                      cidr: $KPCP_CI_GATEWAY/32
+                ports:
+                  - port: 14566
+                    protocol: TCP
+                  - port: 18080
+                    protocol: TCP
+              - to:
+                  - ipBlock:
+                      cidr: $KPCP_CI_API/32
+                  - ipBlock:
+                      cidr: $KPCP_CI_NODE/32
+                ports:
+                  - port: 443
+                    protocol: TCP
+                  - port: 6443
+                    protocol: TCP
+          EOF
+          probe=busybox:1.37.0-musl@sha256:f6a95d611e0a8780fabdb2aec43e31275b2720dfefa3e41b16835bfc42454478
+          kubectl -n "$namespace" run egress-check --image="$probe" --restart=Never --command -- sh -ec \
+            "wget -q -T 6 -O /dev/null http://$KPCP_CI_GATEWAY:18080/fixture.git/HEAD; ! wget -q -T 4 -O /dev/null http://$KPCP_CI_GATEWAY:18081/fixture.git/HEAD"
+          kubectl -n "$namespace" wait --for=jsonpath='{.status.phase}'=Succeeded pod/egress-check --timeout=75s
+          kubectl -n "$namespace" delete pod/egress-check --wait
+          BASH
+          chmod +x "$lab/bin/admit-namespace"
+
+          python3 - "$lab/source" "$terraform_version" <<'PY'
+          from pathlib import Path
+          import sys
+
+          root, version = Path(sys.argv[1]), sys.argv[2]
+
+          def replace(file, old, new, count=1):
+              path = root / file
+              content = path.read_text()
+              assert content.count(old) == count, file
+              path.write_text(content.replace(old, new))
+
+          replace("e2e/lifecycle_test.go", 'TerraformVersion: "1.14.0"', f'TerraformVersion: "{version}"', 2)
+          replace(
+              "e2e/lifecycle_test.go", "\tvar target corev1.Namespace",
+              '\tif output, err := exec.CommandContext(ctx, "admit-namespace", prefix).CombinedOutput(); err != nil {\n'
+              '\t\tt.Fatalf("isolated namespace admission: %v\\n%s", err, output)\n'
+              '\t}\n'
+              '\tt.Log("namespace default-deny and allowed fixture route verified")\n'
+              '\tvar target corev1.Namespace',
+          )
+          replace("e2e/deployment_test.go", "ImagePullPolicy: corev1.PullNever", "ImagePullPolicy: corev1.PullIfNotPresent")
+          replace("test/tools/localstack-fault/main.go", 'address != "127.0.0.1" {',
+                  'address != "127.0.0.1" && address != os.Getenv("KPCP_CI_GATEWAY") {')
+          PY
+          go -C "$lab/source" build -o "$lab/bin/fault-relay" ./test/tools/localstack-fault
+          "$lab/bin/fault-relay" -listen "$gateway:14566" -upstream "$KPCP_TEST_LOCALSTACK_ENDPOINT" \
+            -scope-file "$lab/scope" -fault-file "$lab/fault.json" > "$lab/relay.log" 2>&1 &
+          children+=("$!")
+          test "$(curl -sS --retry-connrefused --retry 4 -o /dev/null -w '%{http_code}' "http://$gateway:14566/unowned")" = 403
+
+          jq -n --arg lab "$lab" --arg context "$context" --arg runner "$runner" --arg controller "$controller" \
+            --arg gateway "$gateway" --arg normal "$normal" --arg partial "$partial" '{
+              TimeoutSeconds: 1740,
+              Kubeconfig: ($lab + "/management.kubeconfig"), Context: $context,
+              ControllerKubeconfig: ($lab + "/controller.kubeconfig"), ControllerImage: $controller,
+              RunnerImage: $runner, HostEndpoint: "http://127.0.0.1:4566", PodEndpoint: ("http://" + $gateway + ":14566"),
+              SourceURL: ("http://" + $gateway + ":18080/fixture.git"), SourceRevision: $normal, SourcePath: ".",
+              FinalSafetyPartialRevision: $partial, FinalSafetyPartialPath: ".",
+              TransportScopeFile: ($lab + "/scope"), FinalSafetyFaultFile: ($lab + "/fault.json")
+            }' > "$lab/fixture.json"
+          export KPCP_E2E_CONFIG="$lab/fixture.json" KPCP_RECOVERY_ONLY=1 KPCP_SOURCE_SHA="$revision"
+          export KPCP_E2E_EVIDENCE_DIR="$lab/evidence"
+          if ! go -C "$lab/source" test ./e2e -v -count=1 -timeout=32m \
+            -run '^TestLifecycle$/^FinalSafety$/^(F01_|F02_F03_|E04_|E05_|F04_)' | tee "$lab/recovery.log"; then
+            tail -n 20 "$lab/relay.log"
+            kubectl get pods,jobs,terraformruns -A
+            exit 1
+          fi
+
+          python3 - "$lab" "$revision" "$controller" "$runner" "$terraform_version" "$provider_version" "$historical" "$emulator" <<'PY'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+          import sys
+
+          lab, revision, controller, runner, terraform, provider, driver, emulator = sys.argv[1:]
+          root = Path(lab)
+          records = root / "evidence"
+
+          def one(suffix):
+              files = list(records.glob(f"*-{suffix}.json"))
+              assert len(files) == 1, suffix
+              return json.loads(files[0].read_text())["evidence"]
+
+          cases = {}
+          for scenario, name in {"F01": "f-partial", "F02/F03": "f-terminal", "E04": "e-ambiguous", "E05": "e-partial"}.items():
+              closure = one(name + "-infra-recovery-cleanup")
+              terminal = one(name + "-infra-recovery-terminal")
+              state = terminal["proof"]["state"]
+              assert state["lineage"] and state["digest"] and not any(closure["cloud"].values())
+              cases[scenario] = {
+                  "stackUID": closure["stackUID"], "environmentUID": closure["environmentUID"],
+                  "state": state, "workspace": terminal["proof"]["workspace"],
+                  "applyCount": closure["applyCount"], "preMutationRejections": closure["preMutationRejections"],
+                  "ownedBucketsAbsent": len(closure["cloud"]), "terminalDigest": terminal["ref"]["digest"],
+              }
+          assert len({case["workspace"] for case in cases.values()}) == 4
+          assert len({case["state"]["lineage"] for case in cases.values()}) == 4
+          assert one("recovery-state-drift-rejected")["injectedSerial"] > one("recovery-state-drift-rejected")["originalSerial"]
+          one("recovery-runner-ownership")
+          assert "PASS: TestLocalStackIntegration/TerraformBackendLock" in (root / "native-lock.log").read_text()
+          assert "namespace default-deny and allowed fixture route verified" in (root / "recovery.log").read_text()
+          result = {
+              "runID": os.environ["GITHUB_RUN_ID"], "sourceRevision": revision, "historicalDriver": driver,
+              "images": {"controller": controller, "runner": runner, "emulator": emulator},
+              "terraformVersion": terraform, "providerVersion": provider, "nativeS3Lock": True,
+              "isolatedNetwork": True, "immutableEvidence": True, "runnerIdentityIsolation": True,
+              "recovery": cases, "testTranscriptSHA256": hashlib.sha256((root / "recovery.log").read_bytes()).hexdigest(),
+          }
+          (root / "recovery-receipt.json").write_text(json.dumps(result, indent=2) + "\n")
+          PY
+      - name: Publish the sanitized runtime receipt
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: runner-recovery-receipt
+          path: ${{ runner.temp }}/recovery-receipt.json
+          if-no-files-found: error

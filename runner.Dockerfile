@@ -29,7 +29,7 @@ RUN set -eu; \
     test -L .terraform/providers/registry.terraform.io/hashicorp/aws/6.74.0/linux_amd64
 
 FROM alpine:3.24.4@sha256:0f49f331d9212aff11b932863be4eb01cdf962969aa86dab7d1ee21ac6f5f52b
-RUN apk add --no-cache ca-certificates git openssh-client-default
+RUN apk add --no-cache ca-certificates git openssh-client-default zlib=1.4-r0
 COPY --from=provider-mirror /bin/terraform /bin/terraform
 COPY config/terraform/LICENSE-upstream /licenses/Terraform
 COPY --from=provider-mirror /opt/kpcp/terraform-providers /opt/kpcp/terraform-providers
