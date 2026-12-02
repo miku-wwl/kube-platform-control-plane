@@ -107,14 +107,10 @@ jobs:
           pod_cidr=$(kubectl get node -o jsonpath='{.items[0].spec.podCIDR}')
           [[ "$pod_cidr" =~ ^10\.42\.[0-9]{1,3}\.0/24$ ]]
           test "$(docker network inspect -f '{{.EnableIPv6}}' k3d-kpcp-recovery)" = false
+          node_pid=$(docker inspect -f '{{.State.Pid}}' k3d-kpcp-recovery-server-0)
+          [[ "$node_pid" =~ ^[1-9][0-9]+$ ]]
           node_filter() {
-            docker exec k3d-kpcp-recovery-server-0 sh -ec '
-              for directory in /var/lib/rancher/k3s/data/current/bin /usr/sbin /sbin /bin /usr/bin; do
-                if [ -x "$directory/iptables" ]; then exec "$directory/iptables" -w 5 "$@"; fi
-              done
-              echo "No iptables in the disposable Kubernetes node" >&2
-              exit 127
-            ' iptables "$@"
+            sudo --non-interactive nsenter --target "$node_pid" --net /usr/sbin/iptables -w 5 "$@"
           }
           node_filter -N KPCP_TEST_EGRESS
           node_filter -A KPCP_TEST_EGRESS -d "$gateway/32" -p tcp -m multiport --dports 14566,18080 -j RETURN
