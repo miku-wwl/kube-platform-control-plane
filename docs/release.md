@@ -46,7 +46,17 @@ The [image lock](../config/images.lock.json) pins the Linux amd64 Controller,
 Runner and patched Halter manifests. The image source tag is
 [`images/v0.3.2`](https://github.com/miku-wwl/kube-platform-control-plane/tree/images/v0.3.2).
 The release workflow builds the images, checks Critical findings, and signs
-build provenance and SPDX SBOMs. [Container release run](https://github.com/miku-wwl/kube-platform-control-plane/actions/runs/46785694597)
+build provenance and SPDX SBOMs. The 0.3.2 scans reported zero Critical
+findings for all three images. The Runner scan also reported 19 High and
+18 Medium findings. The High rows cover OpenSSL subpackages and a
+Go compression dependency. [Container release run](https://github.com/miku-wwl/kube-platform-control-plane/actions/runs/46785694597)
+
+The deployment check pulled the three digests anonymously, verified both
+attestations against the image source revision, and ran the images in two
+isolated Kubernetes APIs. The Controller and Halter Deployments rolled
+out, the Runner reported Terraform 1.17.2, and Halter reported
+`KPCPReady=True` for the current generation. Both clusters were deleted
+after verification. [Deployment smoke](https://github.com/miku-wwl/kube-platform-control-plane/actions/runs/46786354431)
 
 Runner 0.3.2 uses Terraform 1.17.2, the signed AWS 6.74.0 lockfile, Alpine
 3.24 and zlib 1.4-r0. The original 28 Critical rows covered 17 advisories.
