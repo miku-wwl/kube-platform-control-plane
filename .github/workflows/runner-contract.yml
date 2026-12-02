@@ -24,7 +24,9 @@ jobs:
           set -euo pipefail
           test "$RUNNER_ENVIRONMENT" = github-hosted
           umask 077
-          lab="$RUNNER_TEMP/runner-release"
+          # Bootstrap sets TMPDIR to its workspace. Keep the provider's Unix
+          # socket path below the Linux limit even after appending both names.
+          lab=$(mktemp -d /tmp/kpcp.XXXXXX)
           mkdir -p "$lab"/{source,driver,web,bin,evidence,storage}
           lock="$GITHUB_WORKSPACE/config/images.lock.json"
           revision=$(jq -er .sourceRevision "$lock")
