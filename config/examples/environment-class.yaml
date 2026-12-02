@@ -1,12 +1,12 @@
 apiVersion: platform.example.io/v1alpha1
 kind: EnvironmentClass
 metadata:
-  name: localstack-halter-v0-3-2
+  name: localstack-halter-v0-3-4
 spec:
-  version: "0.3.2"
+  version: "0.3.4"
   source:
     url: https://github.com/miku-wwl/kube-platform-control-plane.git
-    revision: da0055e06f0e0db286881eeff8f18f4f50b371b4
+    revision: 490ce1b7b07174751e3b5f161889bbe76d96ded5
     path: test/fixtures/terraform/aws-compatible-basic
   backend:
     type: s3
@@ -16,14 +16,14 @@ spec:
       serviceAccountName: kpcp-runner
     lockTimeout: 60s
   executor:
-    image: ghcr.io/miku-wwl/kpcp-runner@sha256:9f5a3a9e52d6c73f8fce3dcf29f1913a20d2ab739bf9a766f1523ed85a9b1b50
+    image: ghcr.io/miku-wwl/kpcp-runner@sha256:0a8b56bdffee140a8290dc21ab1b90b32b5320799015bc1f0fbac37bde7640cc
     terraformVersion: "1.17.2"
     workDir: /workspace/terraform
     executionTimeout: 15m
   runnerProfile:
     serviceAccountName: kpcp-runner
-    image: ghcr.io/miku-wwl/kpcp-runner@sha256:9f5a3a9e52d6c73f8fce3dcf29f1913a20d2ab739bf9a766f1523ed85a9b1b50
-    imageDigest: sha256:9f5a3a9e52d6c73f8fce3dcf29f1913a20d2ab739bf9a766f1523ed85a9b1b50
+    image: ghcr.io/miku-wwl/kpcp-runner@sha256:0a8b56bdffee140a8290dc21ab1b90b32b5320799015bc1f0fbac37bde7640cc
+    imageDigest: sha256:0a8b56bdffee140a8290dc21ab1b90b32b5320799015bc1f0fbac37bde7640cc
     terraformVersion: "1.17.2"
   target:
     provider: kubernetes
@@ -33,8 +33,8 @@ spec:
     incarnationID: TARGET_KUBE_SYSTEM_UID
     connectionProfileRef: kubeconfig:kind-target
   runtimeProfile:
-    operatorImage: ghcr.io/miku-wwl/kpcp-halter@sha256:6555663f2f03ef648bae10518ebe04fb7047008872b277d903417af594c68fe0
-    operatorImageDigest: sha256:6555663f2f03ef648bae10518ebe04fb7047008872b277d903417af594c68fe0
+    operatorImage: ghcr.io/miku-wwl/kpcp-halter@sha256:068b2143077a505567899c58c5ac7fd3d54046c527613b3750153efdff885cde
+    operatorImageDigest: sha256:068b2143077a505567899c58c5ac7fd3d54046c527613b3750153efdff885cde
     operatorManifestRef: halter/valkey-cluster-operator@015921f26abe77fdb95ee78e5ea1bd452283f51f
     valkeyImage: ghcr.io/halter/valkey-server:9.1.3@sha256:daca57a01f02742c187801b6e71bae729e1b7f92118a5da045f0f18bfa9eeef8
     valkeyStorageClass: kpcp-local-retain
@@ -43,8 +43,8 @@ spec:
   approvalPolicy: Manual
   executionProfile:
     mode: emulator
-    s3Endpoint: http://host.docker.internal:4566
-    stsEndpoint: http://host.docker.internal:4566
+    s3Endpoint: http://localstack.example.invalid:4566
+    stsEndpoint: http://localstack.example.invalid:4566
     region: us-east-1
     accountID: "000000000000"
     artifactBucket: REPLACE_WITH_ARTIFACT_BUCKET
@@ -52,8 +52,8 @@ spec:
       name: kpcp-localstack
   inputs:
     bucket_name: REPLACE_WITH_ENVIRONMENT_BUCKET
-    s3_endpoint: http://host.docker.internal:4566
-    sts_endpoint: http://host.docker.internal:4566
+    s3_endpoint: http://localstack.example.invalid:4566
+    sts_endpoint: http://localstack.example.invalid:4566
     target_cluster_name: kind-target
     target_endpoint: kubeconfig:kind-target
     target_incarnation_id: TARGET_KUBE_SYSTEM_UID

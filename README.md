@@ -46,7 +46,7 @@ kubectl --context "$MANAGEMENT" apply --server-side -k config
 kubectl --context "$TARGET" apply --server-side -k config/halter
 ```
 
-Release `0.3.2` provides the Controller, Terraform Runner and patched Halter
+Release `0.3.4` provides the Controller, Terraform Runner and patched Halter
 for Linux amd64. The [image lock](config/images.lock.json) records all three
 digests and the build source.
 [Controller](https://github.com/miku-wwl/kube-platform-control-plane/pkgs/container/kpcp-controller) ·

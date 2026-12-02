@@ -98,8 +98,8 @@ skip_region_validation      = true
 skip_requesting_account_id  = true
 skip_metadata_api_check     = true
 endpoints = {
-  s3  = "http://host.docker.internal:4566"
-  sts = "http://host.docker.internal:4566"
+  s3  = "http://localstack.example.invalid:4566"
+  sts = "http://localstack.example.invalid:4566"
 }
 ```
 

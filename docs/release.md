@@ -27,7 +27,7 @@ focused callback rerun and completed Guard teardown.
 
 The Linux amd64 Controller and patched Halter images are published with
 SemVer and full source revision tags. The manifests use the
-[digests in the image lock](../config/images.lock.json). The OCI source
+[0.3.1 digests](https://github.com/miku-wwl/kube-platform-control-plane/blob/bfa126957e6f096489cc7af091d150262dfee507/config/images.lock.json). The OCI source
 tag is [`images/v0.3.1`](https://github.com/miku-wwl/kube-platform-control-plane/tree/images/v0.3.1).
 These builds have their own image identities. The historical tag above
 retains the original accepted builds and results.
@@ -42,7 +42,7 @@ The default management deployment leaves execution disabled until explicitly con
 
 ## Container distribution 0.3.2
 
-The [image lock](../config/images.lock.json) pins the Linux amd64 Controller,
+The [0.3.2 image lock](https://github.com/miku-wwl/kube-platform-control-plane/blob/2b92fd257182876bc6af3811ab95c022d40c8580/config/images.lock.json) pins the Linux amd64 Controller,
 Runner and patched Halter manifests. The image source tag is
 [`images/v0.3.2`](https://github.com/miku-wwl/kube-platform-control-plane/tree/images/v0.3.2).
 The release workflow builds the images, checks Critical findings, and signs
@@ -69,6 +69,21 @@ the vendor binaries and OS avoided a reachability waiver.
 [Original scan](https://github.com/miku-wwl/kube-platform-control-plane/actions/runs/46753959599) ·
 [Alpine 3.24 security data](https://secdb.alpinelinux.org/v3.24/main.json) ·
 [Alpine CVE-2026-4738](https://security.alpinelinux.org/vuln/CVE-2026-4738)
+
+## Container distribution 0.3.4
+
+The [current image lock](../config/images.lock.json) pins three signed
+Linux amd64 images built from
+[`images/v0.3.4`](https://github.com/miku-wwl/kube-platform-control-plane/tree/images/v0.3.4).
+Runner keeps Terraform 1.17.2 and AWS Provider 6.74.0. The build verifies the
+Alpine OpenSSL 3.5.9-r2 package signatures and SHA-256 and uses
+`klauspost/compress` 1.20.2. The scan found zero Critical in all three images.
+Runner retained 10 High and 16 Medium rows. The High rows cover five
+OpenSSL advisories across two APKs. The 0.3.3 Runner build failed when the
+APK index did not offer the required OpenSSL packages.
+[0.3.4 image build, scan and signing](https://github.com/miku-wwl/kube-platform-control-plane/actions/runs/46789829612) ·
+[0.3.3 build record](https://github.com/miku-wwl/kube-platform-control-plane/actions/runs/46789396101) ·
+[Go dependency advisory](https://pkg.go.dev/vuln/GO-2026-6865)
 
 ## Maintained branch
 
