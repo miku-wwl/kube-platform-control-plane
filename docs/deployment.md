@@ -19,10 +19,9 @@ kubectl --context "$TARGET" -n valkey-cluster-operator-system rollout status dep
 ```
 
 The default management deployment starts with Terraform execution disabled.
-To enable it, supply an approved Runner digest and use the
-[LocalStack overlay](../config/overlays/localstack/). The published version of
-the [image lock](../config/images.lock.json) records the Runner hold. The
-overlay mounts the explicit target registry and kubeconfig.
+Use the [LocalStack overlay](../config/overlays/localstack/) to enable execution
+with the published Runner. The overlay mounts the explicit target registry and
+kubeconfig.
 
 Use a Retain StorageClass on the target for Valkey. For Kind with the
 local-path provisioner, apply the supplied [storage class](../config/halter/storage-kind.yaml).
@@ -36,7 +35,7 @@ records the separate OpenEBS Rawfile experiment.
 Supply a running LocalStack with separate reachable host and Pod endpoints.
 Use the [bootstrap module](../config/terraform/localstack-bootstrap/) and
 its lockfile in a private working directory to create separate artifact and
-state buckets. Keep the bootstrap state private. Run Terraform 1.14.0 with
+state buckets. Keep the bootstrap state private. Run Terraform 1.17.2 with
 the module's fixed provider, loopback S3/STS/IAM endpoint, and dummy
 emulator credentials. Select distinct names for the two buckets and each
 environment's test resource.
@@ -106,12 +105,10 @@ kubectl --context "$MANAGEMENT" -n "$TENANT" create secret generic kpcp-localsta
 
 Copy the [EnvironmentClass example](../config/examples/environment-class.yaml).
 Set the target UID and route, artifact bucket, owned environment bucket,
-and Retain StorageClass for the site. The example pins the patched Halter
-operator and upstream Valkey operand. Supply your approved Runner image
-in both `executor.image` and `runnerProfile.image`, plus its digest
-in `runnerProfile.imageDigest`. Both Terraform version fields must match
-the binary in that image. Match the Controller artifact configuration and
-keep the image and source identities intact for an existing Class.
+and Retain StorageClass for the site. The example pins the published Runner,
+patched Halter operator and upstream Valkey operand. Both Terraform version
+fields bind the new Class to 1.17.2. Match the Controller artifact configuration
+and retain the source and image identities of existing Classes.
 
 ```sh
 kubectl --context "$MANAGEMENT" apply --server-side -f "$ENVIRONMENT_CLASS"
@@ -124,6 +121,15 @@ target nodes for the per-shard host anti-affinity. Wait for the saved Plan and
 review its evidence before submitting a matched `ChangeApproval`. The
 Controller and Runner preserve the same ownership and approval workflow.
 [Architecture](architecture.md)
+
+## Upgrade a Runner
+
+Use a new versioned EnvironmentClass and a fresh Plan with independent
+approval. A saved Plan from Terraform 1.14.0 or the AWS 5.100.0 lock remains
+tied to its original Runner, source bundle, provider checksums and exact
+approval. Never submit it to the new image. Close or assess uncertain
+historical mutations under their recorded identity before admitting
+new execution. Avoid editing an in-flight Stack to point at the new toolchain.
 
 ## Recovery of an uncertain deletion
 

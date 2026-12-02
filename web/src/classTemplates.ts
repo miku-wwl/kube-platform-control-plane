@@ -6,8 +6,8 @@ export function defaultClassSpec(): ClassSpec {
   return {
     version: 'v1', source: { url: '', revision: '', path: '.' },
     backend: { type: 's3', configRef: { name: '' }, authRef: { serviceAccountName: 'terraform-runner' }, lockTimeout: '2m' },
-    executor: { terraformVersion: '1.14.0', image: '', workDir: '/workspace/terraform', executionTimeout: '12m' },
-    runnerProfile: { serviceAccountName: 'terraform-runner', image: '', imageDigest: '', terraformVersion: '1.14.0' },
+    executor: { terraformVersion: '1.17.2', image: '', workDir: '/workspace/terraform', executionTimeout: '12m' },
+    runnerProfile: { serviceAccountName: 'terraform-runner', image: '', imageDigest: '', terraformVersion: '1.17.2' },
     runtimeProfile: {}, target: { provider: 'kubernetes', account: 'local', region: 'local', clusterName: '' },
     allowedRegions: ['local'], capacityBounds: { minNodeCount: 1, maxNodeCount: 10, maxEnvironments: 10, maxConcurrentPlans: 2, maxConcurrentApplies: 1 },
     approvalPolicy: 'Manual',

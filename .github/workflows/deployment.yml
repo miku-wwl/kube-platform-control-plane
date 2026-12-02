@@ -48,16 +48,17 @@ jobs:
             images = lock.fetch("images")
             runner = spec.fetch("runnerProfile")
             runtime = spec.fetch("runtimeProfile")
+            terraform_version = lock.fetch("runnerTerraformVersion", "1.14.0")
             runner_image = images["runner"] || "APPROVED_RUNNER_IMAGE_AT_DIGEST"
             runner_digest = images["runner"]&.split("@")&.last || "APPROVED_RUNNER_SHA256"
             abort "EnvironmentClass pin mismatch" unless
               spec.fetch("version") == lock.fetch("version") &&
               spec.dig("source", "revision") == lock.fetch("sourceRevision") &&
               spec.dig("executor", "image") == runner_image &&
-              spec.dig("executor", "terraformVersion") == "1.14.0" &&
+              spec.dig("executor", "terraformVersion") == terraform_version &&
               runner.fetch("image") == runner_image &&
               runner.fetch("imageDigest") == runner_digest &&
-              runner.fetch("terraformVersion") == "1.14.0" &&
+              runner.fetch("terraformVersion") == terraform_version &&
               runtime.fetch("operatorImage") == images.fetch("halter") &&
               runtime.fetch("operatorImageDigest") == images.fetch("halter").split("@").last &&
               runtime.fetch("operatorManifestRef") == "halter/valkey-cluster-operator@" + pins.fetch("revision") &&
@@ -169,9 +170,10 @@ jobs:
               --image-pull-policy=Always --overrides='{"spec":{"automountServiceAccountToken":false,"securityContext":{"runAsUser":1000}}}' \
               --command -- /bin/sh -ec 'test -x /usr/local/bin/terraform-runner; terraform version -json'
             management -n platform-system wait --for=jsonpath='{.status.phase}'=Succeeded pod/runner-version --timeout=180s
-            management -n platform-system logs runner-version | jq -e '.terraform_version == "1.14.0"'
+            terraform_version=$(jq -er .runnerTerraformVersion config/images.lock.json)
+            management -n platform-system logs runner-version | jq -e --arg version "$terraform_version" '.terraform_version == $version'
             check_image management platform-system run=runner-version "$runner"
-            echo 'Runner: digest and Terraform 1.14.0 confirmed in Kubernetes.' >> "$GITHUB_STEP_SUMMARY"
+            echo "Runner: digest and Terraform $terraform_version confirmed in Kubernetes." >> "$GITHUB_STEP_SUMMARY"
           fi
 
           operand=$(jq -er .operandImage config/halter/release.json)

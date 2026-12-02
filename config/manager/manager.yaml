@@ -38,7 +38,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: manager
-          image: ghcr.io/miku-wwl/kpcp-controller@sha256:9a9706b35983f1fc8ccf691ffaed5626d1ad44a6217eb01fd96f3b60623822f6
+          image: ghcr.io/miku-wwl/kpcp-controller@sha256:611416cd9237156edf34717779632c75865a28ec6d75cc0773ae4e7330268ea1
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false

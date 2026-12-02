@@ -1,7 +1,7 @@
 # Development
 
 Use the Go version in [go.mod](../go.mod), Node.js with npm, Python 3 and
-Terraform 1.14.0. Run the checks from a clean checkout so Go's package
+Terraform 1.17.2. Run the checks from a clean checkout so Go's package
 wildcard covers repository packages.
 
 ## Local checks
@@ -56,12 +56,18 @@ GHCR initially makes new packages private. Package owners set
 public visibility once, then verify anonymous access.
 [GitHub package visibility](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility#configuring-visibility-of-packages-for-your-personal-account)
 
-The Runner keeps an unpacked AWS 5.100.0 filesystem mirror. Build verification
+The Runner keeps an unpacked AWS 6.74.0 filesystem mirror. Build verification
 checks the upstream archive against the committed lockfile. The offline
-nonroot smoke checks that Terraform 1.14.0 links the read-only mirror into
+nonroot smoke checks that Terraform 1.17.2 links the read-only mirror into
 each workspace and loads the provider with the lockfile held read-only.
-The original Executor, source bundles and state evidence contracts still
-govern approved runs.
+A separate check generates a harmless Terraform 1.14.0 Plan and verifies
+that the current CLI rejects applying it. The
+[Runner release contracts workflow](../.github/workflows/runner-contract.yml)
+uses an isolated hosted Kubernetes API and external LocalStack to verify
+the new Runner against the original four Recovery chains. It downloads
+the pinned test assertions from the historical tag and emits only a
+sanitized receipt. The fixture restricts egress to its Git, emulator and
+Kubernetes API routes.
 
 ## Regression coverage
 

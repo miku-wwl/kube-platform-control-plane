@@ -36,9 +36,29 @@ The Controller and Halter jobs passed the Critical vulnerability gate.
 The Terraform 1.14.0/AWS 5.100.0 Runner passed offline installation,
 read-only lockfile and provider validation. Its image scan found Critical
 findings in the Alpine base and the pinned vendor binaries, so the release
-workflow held the package and the image lock records the Runner as pending.
-The default management deployment leaves execution disabled.
+workflow held the Runner package. The historical 0.3.1 image tags are retained.
+The default management deployment leaves execution disabled until explicitly configured.
 [Container build and scan results](https://github.com/miku-wwl/kube-platform-control-plane/actions/runs/46753959599)
+
+## Container distribution 0.3.2
+
+The [image lock](../config/images.lock.json) pins the Linux amd64 Controller,
+Runner and patched Halter manifests. The image source tag is
+[`images/v0.3.2`](https://github.com/miku-wwl/kube-platform-control-plane/tree/images/v0.3.2).
+The release workflow builds the images, checks Critical findings, and signs
+build provenance and SPDX SBOMs. [Container release run](https://github.com/miku-wwl/kube-platform-control-plane/actions/runs/46785694597)
+
+Runner 0.3.2 uses Terraform 1.17.2, the signed AWS 6.74.0 lockfile, Alpine
+3.24 and zlib 1.4-r0. The original 28 Critical rows covered 17 advisories.
+OpenSSL subpackage pairs and shared Go modules in separate binaries account
+for repeated rows. The original Alpine branch had no listed Brotli fix.
+Alpine 3.24 lists Brotli 1.2.1-r0. The zlib package match cites a
+GDAL-specific original advisory, and the build uses Alpine's fixed package.
+Go module presence alone does not prove runtime reachability. Upgrading
+the vendor binaries and OS avoided a reachability waiver.
+[Original scan](https://github.com/miku-wwl/kube-platform-control-plane/actions/runs/46753959599) ·
+[Alpine 3.24 security data](https://secdb.alpinelinux.org/v3.24/main.json) ·
+[Alpine CVE-2026-4738](https://security.alpinelinux.org/vuln/CVE-2026-4738)
 
 ## Maintained branch
 

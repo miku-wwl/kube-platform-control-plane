@@ -1,10 +1,12 @@
 {
-  "version": "0.3.1",
-  "sourceRevision": "3ca4297b098142a405cd4a46a29ee0db86e216ce",
+  "version": "0.3.2",
+  "sourceRevision": "da0055e06f0e0db286881eeff8f18f4f50b371b4",
   "platform": "linux/amd64",
+  "runnerTerraformVersion": "1.17.2",
+  "runnerAWSProviderVersion": "6.74.0",
   "images": {
-    "controller": "ghcr.io/miku-wwl/kpcp-controller@sha256:9a9706b35983f1fc8ccf691ffaed5626d1ad44a6217eb01fd96f3b60623822f6",
-    "runner": null,
-    "halter": "ghcr.io/miku-wwl/kpcp-halter@sha256:d0c29f299fbad82ebb7bbfff48de338fade9b16ec32ea1cd7a5cbb960b96ff8b"
+    "controller": "ghcr.io/miku-wwl/kpcp-controller@sha256:611416cd9237156edf34717779632c75865a28ec6d75cc0773ae4e7330268ea1",
+    "runner": "ghcr.io/miku-wwl/kpcp-runner@sha256:9f5a3a9e52d6c73f8fce3dcf29f1913a20d2ab739bf9a766f1523ed85a9b1b50",
+    "halter": "ghcr.io/miku-wwl/kpcp-halter@sha256:6555663f2f03ef648bae10518ebe04fb7047008872b277d903417af594c68fe0"
   }
 }

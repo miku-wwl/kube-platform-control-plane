@@ -5,4 +5,4 @@ resources:
 images:
   - name: valkey-cluster-operator
     newName: ghcr.io/miku-wwl/kpcp-halter
-    digest: sha256:d0c29f299fbad82ebb7bbfff48de338fade9b16ec32ea1cd7a5cbb960b96ff8b
+    digest: sha256:6555663f2f03ef648bae10518ebe04fb7047008872b277d903417af594c68fe0

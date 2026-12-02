@@ -97,6 +97,17 @@ jobs:
           export KPCP_TEST_LOCALSTACK_ENDPOINT=http://127.0.0.1:4566
           export KPCP_TEST_STORAGE_DIR="$lab/storage"
           export AWS_EC2_METADATA_DISABLED=true
+          # A wrong checksum must fail before any backend work or provider execution.
+          mkdir "$lab/bad-lock"
+          cp test/fixtures/terraform/aws-compatible-basic/{main.tf,variables.tf,.terraform.lock.hcl} "$lab/bad-lock/"
+          sed -i -e '/"zh:/d' -e 's|h1:[^"]*|h1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=|' "$lab/bad-lock/.terraform.lock.hcl"
+          printf 'disable_checkpoint = true\nprovider_installation {\n  filesystem_mirror {\n    path = "%s"\n  }\n}\n' "$KPCP_TEST_PROVIDER_MIRROR" > "$lab/host-mirror.tfrc"
+          if TF_CLI_CONFIG_FILE="$lab/host-mirror.tfrc" terraform -chdir="$lab/bad-lock" init \
+            -backend=false -input=false -lockfile=readonly -no-color > "$lab/bad-lock.log" 2>&1; then
+            echo "::error::The unpacked mirror accepted an incorrect lockfile checksum"
+            exit 1
+          fi
+          grep -qi 'checksum' "$lab/bad-lock.log"
           go test -count=1 -v ./internal/artifacts -run '^TestLocalStackIntegration$' | tee "$lab/native-lock.log"
 
           # Reuse the accepted test assertions without reinstating the old harness in main.
@@ -252,7 +263,7 @@ jobs:
               "runID": os.environ["GITHUB_RUN_ID"], "sourceRevision": revision, "historicalDriver": driver,
               "images": {"controller": controller, "runner": runner, "emulator": emulator},
               "terraformVersion": terraform, "providerVersion": provider, "nativeS3Lock": True,
-              "isolatedNetwork": True, "immutableEvidence": True, "runnerIdentityIsolation": True,
+              "isolatedNetwork": True, "immutableEvidence": True, "runnerIdentityIsolation": True, "invalidLockRejected": True,
               "recovery": cases, "testTranscriptSHA256": hashlib.sha256((root / "recovery.log").read_bytes()).hexdigest(),
           }
           (root / "recovery-receipt.json").write_text(json.dumps(result, indent=2) + "\n")

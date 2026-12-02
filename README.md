@@ -46,12 +46,11 @@ kubectl --context "$MANAGEMENT" apply --server-side -k config
 kubectl --context "$TARGET" apply --server-side -k config/halter
 ```
 
-For release `0.3.1`, see the
-[image lock](config/images.lock.json) and the public GHCR packages.
-The Controller and patched Halter are independently deployable. The Runner
-release is held by dependency security findings. Terraform execution requires
-an approved Runner pinned by digest.
+Release `0.3.2` provides the Controller, Terraform Runner and patched Halter
+for Linux amd64. The [image lock](config/images.lock.json) records all three
+digests and the build source.
 [Controller](https://github.com/miku-wwl/kube-platform-control-plane/pkgs/container/kpcp-controller) ·
+[Runner](https://github.com/miku-wwl/kube-platform-control-plane/pkgs/container/kpcp-runner) ·
 [Patched Halter](https://github.com/miku-wwl/kube-platform-control-plane/pkgs/container/kpcp-halter)
 
 The [deployment guide](docs/deployment.md) covers external LocalStack,
