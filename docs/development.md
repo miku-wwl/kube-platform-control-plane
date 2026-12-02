@@ -67,7 +67,8 @@ uses an isolated hosted Kubernetes API and external LocalStack to verify
 the new Runner against the original four Recovery chains. It downloads
 the pinned test assertions from the historical tag and emits only a
 sanitized receipt. The fixture restricts egress to its Git, emulator and
-Kubernetes API routes.
+Kubernetes API routes. Maintainers can dispatch it from `main` with
+`gh workflow run runner-contract.yml --ref main`.
 
 ## Regression coverage
 
@@ -88,8 +89,10 @@ workload. Prepare the management and optional separate target with the
 private `kpcp-smoke-*` namespace for the backend ConfigMap and mock
 credential Secret and an unused, manual-approval EnvironmentClass. Use the
 [pinned fixture module](../test/fixtures/terraform/aws-compatible-basic/),
-a fresh `kpcp-smoke-*` S3 bucket input, and the direct emulator routes
-`http://127.0.0.1:4566` (host) and `http://host.docker.internal:4566` (Pod).
+a fresh `kpcp-smoke-*` S3 bucket input, and the verified emulator routes.
+Use `http://127.0.0.1:4566` for the host. The Pod endpoint uses the
+deployment's emulator DNS name. Both the base name and its
+`000000000000`-prefixed alias must resolve to LocalStack for Provider 6.
 A Halter Class also needs the admitted second context and its live
 `kube-system` UID in `spec.target.incarnationID`.
 

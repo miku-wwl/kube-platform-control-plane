@@ -79,11 +79,47 @@ Runner keeps Terraform 1.17.2 and AWS Provider 6.74.0. The build verifies the
 Alpine OpenSSL 3.5.9-r2 package signatures and SHA-256 and uses
 `klauspost/compress` 1.20.2. The scan found zero Critical in all three images.
 Runner retained 10 High and 16 Medium rows. The High rows cover five
-OpenSSL advisories across two APKs. The 0.3.3 Runner build failed when the
-APK index did not offer the required OpenSSL packages.
+OpenSSL advisories across two APKs. Alpine lists two of those advisories
+as fixed in the installed 3.5.9-r2 packages. Alpine lists fixes for the
+remaining three in 3.5.10-r0. The release record retains every Grype finding.
+The 0.3.3 Runner build failed when the APK index did not offer the required
+OpenSSL packages.
 [0.3.4 image build, scan and signing](https://github.com/miku-wwl/kube-platform-control-plane/actions/runs/46789829612) ·
 [0.3.3 build record](https://github.com/miku-wwl/kube-platform-control-plane/actions/runs/46789396101) ·
-[Go dependency advisory](https://pkg.go.dev/vuln/GO-2026-6865)
+[Go dependency advisory](https://pkg.go.dev/vuln/GO-2026-6865) ·
+[Alpine 3.24 security data](https://secdb.alpinelinux.org/v3.24/main.json)
+
+The 0.3.4 deployment check anonymously pulled all three images, verified the
+signed source and SBOM attestations, and deployed the declared digests to two
+ephemeral Kubernetes APIs. The Controller and Halter rolled out, the Runner
+reported Terraform 1.17.2, and the live Valkey cluster reported current-generation
+`KPCPReady=True`. The test deleted both clusters.
+[0.3.4 deployment smoke](https://github.com/miku-wwl/kube-platform-control-plane/actions/runs/46790589055)
+
+An earlier AWS Provider 6 bootstrap used the public AWS S3 Control endpoint
+with mock credentials and received HTTP 403. The later hosted lab explicitly routes
+S3 Control to LocalStack and runs its host tests in a private network namespace
+with two loopback bridges. The live native S3 lock and artifact integrity checks
+passed within that boundary.
+[Original bootstrap failure](https://github.com/miku-wwl/kube-platform-control-plane/actions/runs/46787889638) ·
+[Isolated S3 contract run](https://github.com/miku-wwl/kube-platform-control-plane/actions/runs/46791005292)
+
+The first complete 0.3.4 Recovery run passed F01, F02/F03, E04 and E05.
+Each scenario produced a fresh saved Plan, received independent approval
+and closed through normal finalizers. The test destroyed the fixture
+buckets and the workflow deleted the isolated infrastructure. Receipt
+export then failed on the serialized Artifact Ref field name. The run
+preserves both the test results and the export error.
+[Recovery business run and first export](https://github.com/miku-wwl/kube-platform-control-plane/actions/runs/46819939320)
+
+The corrected rerun used the same released Controller and Runner digests.
+All four chains passed again. The receipt records each fresh Plan digest,
+approval and Job UID, the original uncertain Run and Job, and the
+workspace and state lineage, serial and digest. It also records 2, 1, 1
+and 2 absent owned buckets for F01, F02/F03, E04 and E05 respectively.
+GitHub uploaded the sanitized receipt after teardown completed.
+[Verified Recovery rerun](https://github.com/miku-wwl/kube-platform-control-plane/actions/runs/46821822632) ·
+[0.3.4 release assets](https://github.com/miku-wwl/kube-platform-control-plane/releases/tag/v0.3.4)
 
 ## Maintained branch
 
