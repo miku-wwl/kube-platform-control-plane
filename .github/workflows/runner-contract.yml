@@ -454,19 +454,29 @@ jobs:
           def one(suffix):
               files = list(records.glob(f"*-{suffix}.json"))
               assert len(files) == 1, suffix
-              return json.loads(files[0].read_text())["evidence"]
+              record = json.loads(files[0].read_text())
+              assert record["sourceSHA"] == revision, suffix
+              return record["evidence"]
 
           cases = {}
           for scenario, name in {"F01": "f-partial", "F02/F03": "f-terminal", "E04": "e-ambiguous", "E05": "e-partial"}.items():
               closure = one(name + "-infra-recovery-cleanup")
               terminal = one(name + "-infra-recovery-terminal")
-              state = terminal["proof"]["state"]
+              proof = terminal["proof"]
+              state = proof["state"]
+              apply = terminal["apply"]
+              spec = apply["spec"]
+              approvals = {item["metadata"]["uid"]: item["spec"] for item in (terminal["approval"], terminal["duplicate"])}
+              approval = approvals[spec["approvalUID"]]
+              assert approval["planRunUID"] == spec["planRunUID"] and approval["planDigest"] == spec["planDigest"]
               assert state["lineage"] and state["digest"] and not any(closure["cloud"].values())
               cases[scenario] = {
                   "stackUID": closure["stackUID"], "environmentUID": closure["environmentUID"],
-                  "state": state, "workspace": terminal["proof"]["workspace"],
+                  "state": state, "workspace": proof["workspace"], "originalRunUID": proof["runUID"], "originalJobUID": proof["jobUID"],
+                  "planUID": spec["planRunUID"], "planDigest": spec["planDigest"], "approvalUID": spec["approvalUID"],
+                  "runUID": apply["metadata"]["uid"], "jobUID": apply["status"]["jobUID"],
                   "applyCount": closure["applyCount"], "preMutationRejections": closure["preMutationRejections"],
-                  "ownedBucketsAbsent": len(closure["cloud"]), "terminalDigest": terminal["ref"]["digest"],
+                  "ownedBucketsAbsent": len(closure["cloud"]), "terminalDigest": terminal["ref"]["Digest"],
               }
           assert len({case["workspace"] for case in cases.values()}) == 4
           assert len({case["state"]["lineage"] for case in cases.values()}) == 4
