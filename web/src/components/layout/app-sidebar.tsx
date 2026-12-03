@@ -44,15 +44,7 @@ export function AppSidebar() {
       </SidebarHeader>
       <SidebarContent>
         {navGroups.map((group) => (
-          <NavGroup
-            key={group.title}
-            {...group}
-            title={t(group.title)}
-            items={group.items.map((item) => ({
-              ...item,
-              title: t(item.title),
-            }))}
-          />
+          <NavGroup key={group.title} {...group} />
         ))}
       </SidebarContent>
       <SidebarFooter>

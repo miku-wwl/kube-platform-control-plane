@@ -1,5 +1,5 @@
 import { DropdownMenuTrigger } from '@radix-ui/react-dropdown-menu'
-import { MixerHorizontalIcon } from '@radix-ui/react-icons'
+import { SlidersHorizontalIcon } from 'lucide-react'
 import { type Table } from '@tanstack/react-table'
 import { useI18n } from '@/context/language'
 import { Button } from '@/components/ui/button'
@@ -23,7 +23,7 @@ export function DataTableViewOptions<TData>({
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <Button variant='outline' size='sm' className='ms-auto h-8'>
-          <MixerHorizontalIcon className='size-4' />
+          <SlidersHorizontalIcon className='size-4' />
           {t('View')}
         </Button>
       </DropdownMenuTrigger>

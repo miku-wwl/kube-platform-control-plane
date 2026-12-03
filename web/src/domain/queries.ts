@@ -12,7 +12,7 @@ import {
 } from './api'
 
 export type EnvironmentIdentity = Pick<Environment, 'namespace' | 'name'>
-export type ApiHealth = {
+type ApiHealth = {
   status: string
   aiProvider: string
   artifactPreview: boolean

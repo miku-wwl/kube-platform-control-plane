@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react'
 
-export type Language = 'en' | 'zh'
+type Language = 'en' | 'zh'
 
 const chinese: Record<string, string> = {
   Fixture: '夹具',
@@ -243,7 +243,6 @@ const chinese: Record<string, string> = {
   'Find a Console page or change theme.': '查找控制台页面或切换主题。',
   Finished: '完成时间',
   'Fix these configuration errors': '请修正以下配置问题',
-  'Fixture data': '测试夹具数据',
   Floating: '浮动',
   Font: '字体',
   'From the latest readiness condition': '来自最新就绪条件',

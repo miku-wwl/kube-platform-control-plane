@@ -11,20 +11,13 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ConfigDrawer } from '@/components/config-drawer'
 import { Header } from '@/components/layout/header'
-import { Main } from '@/components/layout/main'
 import { Search } from '@/components/search'
 import { ThemeSwitch } from '@/components/theme-switch'
 
-export function ConsoleHeader({
-  overview = false,
-  children,
-}: {
-  overview?: boolean
-  children?: ReactNode
-}) {
+function ConsoleHeader({ overview = false }: { overview?: boolean }) {
   const { t } = useI18n()
   return (
-    <Header fixed>
+    <Header>
       {overview && (
         <nav
           aria-label={t('Overview navigation')}
@@ -56,7 +49,6 @@ export function ConsoleHeader({
       <Search placeholder={t('Search')} className={overview ? '' : 'me-auto'} />
       <ThemeSwitch />
       <ConfigDrawer />
-      {children}
     </Header>
   )
 }
@@ -78,14 +70,17 @@ export function Page({
   titleClassName?: string
   overview?: boolean
 }) {
-  const { t } = useI18n()
   return (
     <>
       <ConsoleHeader overview={overview} />
-      <Main
+      <main
         id='main-content'
+        data-layout='auto'
         tabIndex={-1}
-        className={cn('min-w-0 outline-none', className)}
+        className={cn(
+          'min-w-0 px-4 py-6 outline-none @7xl/content:mx-auto @7xl/content:w-full @7xl/content:max-w-7xl',
+          className
+        )}
       >
         <div className='mb-4 flex flex-wrap items-end justify-between gap-3 sm:mb-6'>
           <div className='min-w-0'>
@@ -101,23 +96,12 @@ export function Page({
               <p className='text-muted-foreground'>{description}</p>
             )}
           </div>
-          {(actions || __KPCP_FIXTURE__) && (
-            <div className='flex flex-wrap items-center gap-2'>
-              {__KPCP_FIXTURE__ && (
-                <Badge
-                  variant='outline'
-                  className='border-amber-400 text-amber-700 dark:text-amber-300'
-                >
-                  <span className='sm:hidden'>{t('Fixture')}</span>
-                  <span className='hidden sm:inline'>{t('Fixture data')}</span>
-                </Badge>
-              )}
-              {actions}
-            </div>
+          {actions && (
+            <div className='flex flex-wrap items-center gap-2'>{actions}</div>
           )}
         </div>
         {children}
-      </Main>
+      </main>
     </>
   )
 }

@@ -73,11 +73,8 @@ and inspect fenced Recovery and Halter Valkey state.
 | --- | --- |
 | ![Console environment inventory dashboard](docs/images/console-dashboard.png) | ![Console Plan evidence and approval](docs/images/console-plan-review.png) |
 
-Both captures use the existing Go HTTP handlers with an isolated, in-memory
-Kubernetes fixture. The Console acceptance scored **94/100** for visual
-fidelity. It passed 40 frontend tests, 15 browser scenarios and a direct
-production deep-link refresh. The v0.3.4 deployment pins remain compatible.
-Start with Node.js 24 and `pnpm --dir web install --frozen-lockfile`.
+The captures come from the Console V2 release's Go API fixture. Use Node.js 24
+and `pnpm --dir web install --frozen-lockfile` to start local development.
 [Local setup, same-origin API and limits](docs/console.md) ·
 [GitHub Actions CI](https://github.com/miku-wwl/kube-platform-control-plane/actions/workflows/ci.yml)
 

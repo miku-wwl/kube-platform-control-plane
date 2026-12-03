@@ -24,7 +24,7 @@ import {
 import { DataTablePagination } from './pagination'
 import { DataTableToolbar } from './toolbar'
 
-export type TableFilter = {
+type TableFilter = {
   columnId: string
   title: string
   options: { label: string; value: string }[]

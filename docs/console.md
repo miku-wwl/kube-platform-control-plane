@@ -23,14 +23,8 @@ for an authorized lab and follow the [deployment guide](deployment.md).
 Set `AI_PROVIDER=deterministic` for advisory drafts without an external
 AI service.
 
-~~~sh
-pnpm --dir web exec playwright install chromium
-pnpm --dir web typecheck
-pnpm --dir web lint
-pnpm --dir web test
-pnpm --dir web build
-pnpm --dir web preview
-~~~
+Run the [frontend checks in the development guide](development.md#local-checks).
+After building, run `pnpm --dir web preview`.
 
 Vite preview exercises the built files and deep URL refresh locally. The
 recommended class uses the repository image lock, release EnvironmentClass
@@ -75,17 +69,11 @@ The original MIT terms are included in the
 
 ## Console release and acceptance
 
-Console V2's browser acceptance covers the Go HTTP API on an isolated,
-in-memory Kubernetes fixture. The cases cover the six approval fields,
-changed and expired plans, resource identity checks, Class and template
-management, and the production SPA fallback. Loading and outage states
-use explicit browser mocks. The Console release includes the 94/100
-visual assessment, 12 paired images and machine-readable evidence.
+The Console V2 release preserves the browser results, source reuse review,
+visual comparisons and API receipts for its tagged commit. The browser run
+used the existing Go handlers with an isolated, in-memory Kubernetes
+fixture. [Backend and container acceptance](release.md) records the separate
+live infrastructure tests.
 
-The historical Pre-2.6, Phase 2.6 and Phase 3 results and the released
-v0.3.4 container identity are tracked separately. Console V2 republishes
-the client and its own acceptance evidence. GitHub Actions records CI
-for each source commit.
 [Console V2 release](https://github.com/miku-wwl/kube-platform-control-plane/releases/tag/console/v2.0.0) ·
-[Engineering and container acceptance](release.md) ·
 [GitHub Actions CI](https://github.com/miku-wwl/kube-platform-control-plane/actions/workflows/ci.yml)

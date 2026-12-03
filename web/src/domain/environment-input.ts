@@ -19,7 +19,7 @@ export const emptyEnvironment = {
 
 export type EnvironmentInput = typeof emptyEnvironment
 export type EnvironmentPayload = DraftResponse['intent']
-export type CapacityBounds = ClassInfo['capacityBounds']
+type CapacityBounds = ClassInfo['capacityBounds']
 
 export function nodeError(raw: string, bounds?: CapacityBounds) {
   if (!/^\d+$/.test(raw) || Number(raw) > int32Max)

@@ -1,9 +1,9 @@
 import {
   ArrowDownIcon,
   ArrowUpIcon,
-  CaretSortIcon,
-  EyeNoneIcon,
-} from '@radix-ui/react-icons'
+  ChevronsUpDownIcon,
+  EyeOffIcon,
+} from 'lucide-react'
 import { type Column } from '@tanstack/react-table'
 import { cn } from '@/lib/utils'
 import { useI18n } from '@/context/language'
@@ -47,7 +47,7 @@ export function DataTableColumnHeader<TData, TValue>({
             ) : column.getIsSorted() === 'asc' ? (
               <ArrowUpIcon className='size-3.5' />
             ) : (
-              <CaretSortIcon className='size-3.5' />
+              <ChevronsUpDownIcon className='size-3.5' />
             )}
           </Button>
         </DropdownMenuTrigger>
@@ -64,7 +64,7 @@ export function DataTableColumnHeader<TData, TValue>({
             <>
               <DropdownMenuSeparator />
               <DropdownMenuItem onClick={() => column.toggleVisibility(false)}>
-                <EyeNoneIcon className='size-3.5 text-muted-foreground/70' />
+                <EyeOffIcon className='size-3.5 text-muted-foreground/70' />
                 {t('Hide')}
               </DropdownMenuItem>
             </>

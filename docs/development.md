@@ -27,11 +27,8 @@ For each of the [bootstrap](../config/terraform/localstack-bootstrap/) and
 `terraform validate` in that directory. CRDs and Go deep copies are generated
 from [`api/v1alpha1`](../api/v1alpha1/) with controller-gen v0.16.5.
 
-Run `go run ./cmd/platform-api` against the supplied management kubeconfig,
-then `pnpm --dir web dev` in a separate terminal. The API binds
-to `127.0.0.1:8090` and Vite to `127.0.0.1:5173`. Set
-`AI_PROVIDER=deterministic` for local drafting.
-[Console guide](console.md) · [API write boundaries](architecture.md#api-write-boundaries)
+Follow the [Console guide](console.md#run-locally) to run the loopback API,
+Vite and the production preview.
 
 ## Container release
 

@@ -112,9 +112,9 @@ export function Settings({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {fonts.map((value) => (
+                  {Object.entries(fonts).map(([value, { label }]) => (
                     <SelectItem key={value} value={value}>
-                      {value === 'inter' ? 'Inter' : 'Manrope'}
+                      {t(label)}
                     </SelectItem>
                   ))}
                 </SelectContent>

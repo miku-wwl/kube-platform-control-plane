@@ -74,27 +74,20 @@ describe('ConfigDrawer (integration)', () => {
   })
 
   describe('theme preference', () => {
-    it('applies light theme to <html> and cookie', async () => {
-      const screen = await renderConfigDrawer()
-      await openDrawer(screen)
-      await userEvent.click(
-        screen.getByRole('radio', { name: /select light/i })
-      )
-      await vi.waitFor(() =>
-        expect(document.documentElement.classList.contains('light')).toBe(true)
-      )
-      expect(getCookie('vite-ui-theme')).toBe('light')
-    })
-
-    it('applies dark theme to <html> and cookie', async () => {
-      const screen = await renderConfigDrawer()
-      await openDrawer(screen)
-      await userEvent.click(screen.getByRole('radio', { name: /select dark/i }))
-      await vi.waitFor(() =>
-        expect(document.documentElement.classList.contains('dark')).toBe(true)
-      )
-      expect(getCookie('vite-ui-theme')).toBe('dark')
-    })
+    it.each(['light', 'dark'] as const)(
+      'applies %s theme to the document and cookie',
+      async (theme) => {
+        const screen = await renderConfigDrawer()
+        await openDrawer(screen)
+        await userEvent.click(
+          screen.getByRole('radio', { name: 'Select ' + theme, exact: true })
+        )
+        await vi.waitFor(() =>
+          expect(document.documentElement.classList.contains(theme)).toBe(true)
+        )
+        expect(getCookie('vite-ui-theme')).toBe(theme)
+      }
+    )
 
     it('applies system theme: stores cookie and applies a resolved light or dark class', async () => {
       // Pre-seed light so mounted theme is not system; re-selecting System alone would not fire setTheme.
@@ -117,29 +110,19 @@ describe('ConfigDrawer (integration)', () => {
   })
 
   describe('sidebar variant', () => {
-    it('selecting floating updates layout_variant cookie', async () => {
-      const screen = await renderConfigDrawer()
-      await openDrawer(screen)
-
-      await userEvent.click(
-        screen.getByRole('radio', { name: /select floating/i })
-      )
-      await vi.waitFor(() =>
-        expect(getCookie('layout_variant')).toBe('floating')
-      )
-    })
-
-    it('selecting sidebar updates layout_variant cookie', async () => {
-      const screen = await renderConfigDrawer()
-      await openDrawer(screen)
-
-      await userEvent.click(
-        screen.getByRole('radio', { name: /^select sidebar$/i })
-      )
-      await vi.waitFor(() =>
-        expect(getCookie('layout_variant')).toBe('sidebar')
-      )
-    })
+    it.each(['floating', 'sidebar'] as const)(
+      'selects %s and persists it',
+      async (variant) => {
+        const screen = await renderConfigDrawer()
+        await openDrawer(screen)
+        await userEvent.click(
+          screen.getByRole('radio', { name: 'Select ' + variant, exact: true })
+        )
+        await vi.waitFor(() =>
+          expect(getCookie('layout_variant')).toBe(variant)
+        )
+      }
+    )
 
     it('selecting inset updates layout_variant cookie after another variant', async () => {
       const screen = await renderConfigDrawer()

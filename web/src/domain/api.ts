@@ -5,14 +5,14 @@ export type Condition = {
   message?: string
   lastTransitionTime?: string
 }
-export type Target = {
+type Target = {
   provider?: string
   accountID?: string
   region?: string
   clusterName?: string
   incarnationID?: string
 }
-export type RunBrief = {
+type RunBrief = {
   name: string
   operation: string
   outcome?: string
@@ -69,7 +69,7 @@ export type RuntimeObject = {
   readinessPolicy?: string
   deletionPolicy?: string
 }
-export type ExecutionProfile = {
+type ExecutionProfile = {
   mode: string
   s3Endpoint: string
   stsEndpoint: string
@@ -198,7 +198,7 @@ export type TerraformRun = {
   approval?: Approval
   createdAt: string
 }
-export type TimelineEvent = {
+type TimelineEvent = {
   at: string
   kind: string
   resource: string
@@ -248,7 +248,7 @@ export type EnvironmentDetail = Environment & {
   timeline: TimelineEvent[]
   timelineNote: string
 }
-export type PlanNode = {
+type PlanNode = {
   address: string
   type: string
   provider?: string

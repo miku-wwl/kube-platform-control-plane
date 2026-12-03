@@ -57,7 +57,6 @@ export default defineConfig({
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   define: {
     __KPCP_RELEASE__: JSON.stringify({ ...lock, example }),
-    __KPCP_FIXTURE__: JSON.stringify(process.env.KPCP_CONSOLE_FIXTURE === '1'),
   },
   server: {
     host: '127.0.0.1',
@@ -76,13 +75,6 @@ export default defineConfig({
       enabled: true,
       provider: playwright(),
       instances: [{ browser: 'chromium' }],
-    },
-    coverage: {
-      exclude: [
-        'src/components/ui/**',
-        'src/routes/**',
-        'src/routeTree.gen.ts',
-      ],
     },
   },
 })

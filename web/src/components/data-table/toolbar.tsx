@@ -1,4 +1,4 @@
-import { Cross2Icon } from '@radix-ui/react-icons'
+import { XIcon } from 'lucide-react'
 import { type Table } from '@tanstack/react-table'
 import { useI18n } from '@/context/language'
 import { Button } from '@/components/ui/button'
@@ -79,7 +79,7 @@ export function DataTableToolbar<TData>({
             className='h-8 px-2 lg:px-3'
           >
             {t('Reset')}
-            <Cross2Icon className='ms-2 h-4 w-4' />
+            <XIcon className='ms-2 h-4 w-4' />
           </Button>
         )}
       </div>

@@ -35,22 +35,19 @@ export function CommandMenu() {
           <CommandEmpty>{t('No results found.')}</CommandEmpty>
           {navGroups.map((group) => (
             <CommandGroup key={group.title} heading={t(group.title)}>
-              {group.items.map(
-                (item) =>
-                  item.url && (
-                    <CommandItem
-                      key={item.url}
-                      value={t(item.title)}
-                      onSelect={() => {
-                        setOpen(false)
-                        void navigate({ to: item.url })
-                      }}
-                    >
-                      <ArrowRight className='size-3 text-muted-foreground' />{' '}
-                      {t(item.title)}
-                    </CommandItem>
-                  )
-              )}
+              {group.items.map(({ title, url }) => (
+                <CommandItem
+                  key={url}
+                  value={t(title)}
+                  onSelect={() => {
+                    setOpen(false)
+                    void navigate({ to: url })
+                  }}
+                >
+                  <ArrowRight className='size-3 text-muted-foreground' />{' '}
+                  {t(title)}
+                </CommandItem>
+              ))}
             </CommandGroup>
           ))}
           <CommandSeparator />

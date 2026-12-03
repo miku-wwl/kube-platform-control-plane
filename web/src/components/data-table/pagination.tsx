@@ -1,9 +1,9 @@
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
-  DoubleArrowLeftIcon,
-  DoubleArrowRightIcon,
-} from '@radix-ui/react-icons'
+  ChevronsLeftIcon,
+  ChevronsRightIcon,
+} from 'lucide-react'
 import { type Table } from '@tanstack/react-table'
 import { cn, getPageNumbers } from '@/lib/utils'
 import { useI18n } from '@/context/language'
@@ -88,7 +88,7 @@ export function DataTablePagination<TData>({
             disabled={!table.getCanPreviousPage()}
           >
             <span className='sr-only'>{t('Go to first page')}</span>
-            <DoubleArrowLeftIcon className='h-4 w-4' />
+            <ChevronsLeftIcon className='h-4 w-4' />
           </Button>
           <Button
             variant='outline'
@@ -136,7 +136,7 @@ export function DataTablePagination<TData>({
             disabled={!table.getCanNextPage()}
           >
             <span className='sr-only'>{t('Go to last page')}</span>
-            <DoubleArrowRightIcon className='h-4 w-4' />
+            <ChevronsRightIcon className='h-4 w-4' />
           </Button>
         </div>
       </div>

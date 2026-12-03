@@ -6,9 +6,18 @@ import {
   Server,
   Settings2,
 } from 'lucide-react'
-import type { NavGroup } from '../types'
+import type { LinkProps } from '@tanstack/react-router'
 
-export const navGroups: NavGroup[] = [
+export type NavigationGroup = {
+  title: string
+  items: {
+    title: string
+    url: NonNullable<LinkProps['to']>
+    icon: typeof LayoutDashboard
+  }[]
+}
+
+export const navGroups: NavigationGroup[] = [
   {
     title: 'Overview',
     items: [{ title: 'Dashboard', url: '/', icon: LayoutDashboard }],
