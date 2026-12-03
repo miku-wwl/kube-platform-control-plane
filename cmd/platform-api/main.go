@@ -3,6 +3,9 @@ package main
 import (
 	"context"
 	"errors"
+	"flag"
+	"fmt"
+	"io/fs"
 	"log/slog"
 	"net"
 	"net/http"
@@ -22,6 +25,16 @@ import (
 )
 
 func main() {
+	probe := flag.String("probe", "", "check the running Console: live or ready")
+	flag.Parse()
+	if *probe != "" {
+		if err := checkProbe(*probe); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	scheme := runtime.NewScheme()
 	if err := corev1.AddToScheme(scheme); err != nil {
@@ -33,7 +46,12 @@ func main() {
 		os.Exit(1)
 	}
 
-	config := ctrl.GetConfigOrDie()
+	config, err := ctrl.GetConfig()
+	if err != nil {
+		logger.Error("load management Kubernetes configuration")
+		os.Exit(1)
+	}
+	config.Timeout = 15 * time.Second
 	kubeClient, err := client.New(config, client.Options{Scheme: scheme})
 	if err != nil {
 		logger.Error("create Kubernetes API client", "error", err)
@@ -55,22 +73,43 @@ func main() {
 		os.Exit(1)
 	}
 
+	if namespace := os.Getenv("PCP_CLASS_TEMPLATE_NAMESPACE"); namespace != "" {
+		if err := api.SetClassTemplateNamespace(namespace); err != nil {
+			logger.Error("configure template storage", "error", err)
+			os.Exit(1)
+		}
+	}
+	var web fs.FS
+	if webRoot := os.Getenv("PCP_WEB_ROOT"); webRoot != "" {
+		web = os.DirFS(webRoot)
+		info, err := fs.Stat(web, "index.html")
+		if err != nil || !info.Mode().IsRegular() || info.Size() == 0 {
+			logger.Error("the packaged Console index is missing")
+			os.Exit(1)
+		}
+	}
 	address := strings.TrimSpace(os.Getenv("PCP_PLATFORM_API_ADDR"))
 	if address == "" {
-		address = "127.0.0.1:8090"
+		address = runtimeAddress
 	}
 	host, _, addressErr := net.SplitHostPort(address)
-	ip := net.ParseIP(strings.Trim(host, "[]"))
-	if addressErr != nil || !(strings.EqualFold(host, "localhost") || (ip != nil && ip.IsLoopback())) {
+	if addressErr != nil || !loopback(host) {
 		logger.Error("platform API must bind to a loopback address", "address", address)
 		os.Exit(1)
 	}
-	server := &http.Server{Addr: address, Handler: api.Handler(), ReadHeaderTimeout: 5 * time.Second, IdleTimeout: 60 * time.Second}
+	ready := func(ctx context.Context) error {
+		return kubeClient.List(ctx, &platformv1alpha1.PlatformEnvironmentList{}, client.Limit(1))
+	}
+	server := &http.Server{
+		Addr: address, Handler: productionHandler(api.Handler(), web, ready),
+		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 20 * time.Second,
+		WriteTimeout: 75 * time.Second, IdleTimeout: 60 * time.Second,
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	serveErr := make(chan error, 1)
 	go func() {
-		logger.Info("platform API listening", "address", address, "aiProvider", provider, "artifactPreview", artifactStore != nil)
+		logger.Info("platform API listening", "address", address, "web", web != nil, "aiProvider", provider, "artifactPreview", artifactStore != nil)
 		serveErr <- server.ListenAndServe()
 	}()
 	select {
@@ -87,4 +126,23 @@ func main() {
 			os.Exit(1)
 		}
 	}
+}
+
+func checkProbe(name string) error {
+	path := "/livez"
+	if name == "ready" {
+		path = "/readyz"
+	} else if name != "live" {
+		return errors.New("probe must be live or ready")
+	}
+	client := &http.Client{Timeout: 3 * time.Second}
+	response, err := client.Get("http://" + runtimeAddress + path)
+	if err != nil {
+		return err
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		return fmt.Errorf("Console probe %s returned HTTP %d", name, response.StatusCode)
+	}
+	return nil
 }

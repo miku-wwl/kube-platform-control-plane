@@ -620,7 +620,6 @@ function Applications({ detail }: { detail: EnvironmentDetail }) {
   if (!cluster?.desired)
     return <EmptyState title={t('Valkey was not requested')} />
   const runtime = profile.data?.spec.runtimeProfile
-  const countObserved = cluster.state === 'Ready' || cluster.state === 'Pending'
   return (
     <>
       <div className='grid min-w-0 gap-4 xl:grid-cols-2'>
@@ -631,10 +630,7 @@ function Applications({ detail }: { detail: EnvironmentDetail }) {
             [t('State'), <StatusBadge value={cluster.state} />],
             [t('Shards'), cluster.shards],
             [t('Replicas per shard'), cluster.replicas ?? 0],
-            [
-              t('Ready replicas'),
-              countObserved ? (cluster.readyReplicas ?? 0) : undefined,
-            ],
+            [t('Ready replicas'), cluster.readyReplicas],
             [t('Environment owner UID'), <Code>{detail.uid}</Code>],
             [t('Environment generation'), detail.generation],
           ]}

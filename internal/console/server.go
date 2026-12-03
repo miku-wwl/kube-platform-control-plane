@@ -10,6 +10,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"path"
@@ -32,11 +33,12 @@ import (
 )
 
 type Server struct {
-	client        client.Client
-	artifactStore *artifacts.Store
-	drafts        DraftGenerator
-	provider      string
-	logger        *slog.Logger
+	templateNamespace string
+	client            client.Client
+	artifactStore     *artifacts.Store
+	drafts            DraftGenerator
+	provider          string
+	logger            *slog.Logger
 }
 
 func NewServer(kubeClient client.Client, artifactStore *artifacts.Store, provider string, generator DraftGenerator, logger *slog.Logger) (*Server, error) {
@@ -49,7 +51,16 @@ func NewServer(kubeClient client.Client, artifactStore *artifacts.Store, provide
 	if logger == nil {
 		logger = slog.Default()
 	}
-	return &Server{client: kubeClient, artifactStore: artifactStore, drafts: generator, provider: provider, logger: logger}, nil
+	return &Server{templateNamespace: "default", client: kubeClient, artifactStore: artifactStore, drafts: generator, provider: provider, logger: logger}, nil
+}
+
+// SetClassTemplateNamespace configures the isolated template store before the server starts.
+func (s *Server) SetClassTemplateNamespace(namespace string) error {
+	if reasons := validation.IsDNS1123Label(namespace); len(reasons) != 0 {
+		return errors.New("a valid Kubernetes namespace is required for class templates")
+	}
+	s.templateNamespace = namespace
+	return nil
 }
 
 func (s *Server) Handler() http.Handler {
@@ -115,7 +126,7 @@ type ApprovalRequest struct {
 func (s *Server) listClasses(w http.ResponseWriter, r *http.Request) {
 	var classes platformv1alpha1.EnvironmentClassList
 	if err := s.client.List(r.Context(), &classes); err != nil {
-		writeError(w, http.StatusServiceUnavailable, "KubernetesReadFailed", err.Error())
+		s.writeKubernetesReadError(w, err)
 		return
 	}
 	items := make([]ClassView, 0, len(classes.Items))
@@ -136,7 +147,7 @@ func (s *Server) listClasses(w http.ResponseWriter, r *http.Request) {
 func (s *Server) listEnvironments(w http.ResponseWriter, r *http.Request) {
 	snapshot, err := s.loadSnapshot(r.Context())
 	if err != nil {
-		writeError(w, http.StatusServiceUnavailable, "KubernetesReadFailed", err.Error())
+		s.writeKubernetesReadError(w, err)
 		return
 	}
 	items := make([]EnvironmentSummary, 0, len(snapshot.environments.Items))
@@ -155,7 +166,7 @@ func (s *Server) listEnvironments(w http.ResponseWriter, r *http.Request) {
 func (s *Server) getEnvironment(w http.ResponseWriter, r *http.Request) {
 	snapshot, err := s.loadSnapshot(r.Context())
 	if err != nil {
-		writeError(w, http.StatusServiceUnavailable, "KubernetesReadFailed", err.Error())
+		s.writeKubernetesReadError(w, err)
 		return
 	}
 	environment := findEnvironment(snapshot.environments.Items, r.PathValue("namespace"), r.PathValue("name"))
@@ -169,7 +180,7 @@ func (s *Server) getEnvironment(w http.ResponseWriter, r *http.Request) {
 func (s *Server) getTimeline(w http.ResponseWriter, r *http.Request) {
 	detail, status, err := s.environmentDetail(r.Context(), r.PathValue("namespace"), r.PathValue("name"))
 	if err != nil {
-		writeError(w, status, "ReadFailed", err.Error())
+		s.writeReadError(w, status, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, detail.Timeline)
@@ -178,7 +189,7 @@ func (s *Server) getTimeline(w http.ResponseWriter, r *http.Request) {
 func (s *Server) getTerraformRuns(w http.ResponseWriter, r *http.Request) {
 	detail, status, err := s.environmentDetail(r.Context(), r.PathValue("namespace"), r.PathValue("name"))
 	if err != nil {
-		writeError(w, status, "ReadFailed", err.Error())
+		s.writeReadError(w, status, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, detail.TerraformRuns)
@@ -190,13 +201,13 @@ func (s *Server) getTerraformRun(w http.ResponseWriter, r *http.Request) {
 		if apierrors.IsNotFound(err) {
 			writeError(w, http.StatusNotFound, "NotFound", "TerraformRun was not found")
 		} else {
-			writeError(w, http.StatusServiceUnavailable, "KubernetesReadFailed", err.Error())
+			s.writeKubernetesReadError(w, err)
 		}
 		return
 	}
 	var approvals platformv1alpha1.ChangeApprovalList
 	if err := s.client.List(r.Context(), &approvals, client.InNamespace(run.Namespace)); err != nil {
-		writeError(w, http.StatusServiceUnavailable, "KubernetesReadFailed", err.Error())
+		s.writeKubernetesReadError(w, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, runView(&run, matchingApprovals(approvals.Items, &run)))
@@ -208,7 +219,7 @@ func (s *Server) getPlan(w http.ResponseWriter, r *http.Request) {
 		if apierrors.IsNotFound(err) {
 			writeError(w, http.StatusNotFound, "NotFound", "TerraformRun was not found")
 		} else {
-			writeError(w, http.StatusServiceUnavailable, "KubernetesReadFailed", err.Error())
+			s.writeKubernetesReadError(w, err)
 		}
 		return
 	}
@@ -246,7 +257,7 @@ func (s *Server) getPlan(w http.ResponseWriter, r *http.Request) {
 func (s *Server) getArchitecture(w http.ResponseWriter, r *http.Request) {
 	detail, status, err := s.environmentDetail(r.Context(), r.PathValue("namespace"), r.PathValue("name"))
 	if err != nil {
-		writeError(w, status, "ReadFailed", err.Error())
+		s.writeReadError(w, status, err)
 		return
 	}
 	if detail.InfrastructureDetail == nil || detail.InfrastructureDetail.LatestPlanRun == "" {
@@ -400,7 +411,7 @@ func (s *Server) approvePlan(w http.ResponseWriter, r *http.Request) {
 	}
 	var existing platformv1alpha1.ChangeApprovalList
 	if err := s.client.List(r.Context(), &existing, client.InNamespace(run.Namespace)); err != nil {
-		writeError(w, http.StatusServiceUnavailable, "KubernetesReadFailed", err.Error())
+		s.writeKubernetesReadError(w, err)
 		return
 	}
 	name := approvalName(run.Name, string(run.UID))
@@ -587,7 +598,23 @@ func (s *Server) writeObjectError(w http.ResponseWriter, err error, kind string)
 		writeError(w, http.StatusNotFound, "NotFound", kind+" was not found")
 		return
 	}
-	writeError(w, http.StatusServiceUnavailable, "KubernetesReadFailed", err.Error())
+	s.writeKubernetesReadError(w, err)
+}
+
+func (s *Server) writeReadError(w http.ResponseWriter, status int, err error) {
+	if status == http.StatusServiceUnavailable {
+		s.writeKubernetesReadError(w, err)
+		return
+	}
+	writeError(w, status, "ReadFailed", err.Error())
+}
+
+func (s *Server) writeKubernetesReadError(w http.ResponseWriter, err error) {
+	if apierrors.IsForbidden(err) {
+		writeError(w, http.StatusForbidden, "KubernetesForbidden", "The Console workload identity cannot perform this read.")
+		return
+	}
+	writeError(w, http.StatusServiceUnavailable, "KubernetesReadFailed", "The management Kubernetes API could not supply the requested state.")
 }
 
 func decodeJSON(w http.ResponseWriter, r *http.Request, target any) bool {
@@ -623,16 +650,20 @@ func requestLog(logger *slog.Logger, next http.Handler) http.Handler {
 	})
 }
 
-func validateArtifactEndpoint(raw string) error {
+func validateArtifactEndpoint(raw, allowedPrivateIP string) error {
 	parsed, err := url.Parse(raw)
-	if err != nil {
-		return err
+	if err == nil && parsed.Scheme == "http" && parsed.Host != "" && parsed.User == nil &&
+		(parsed.Path == "" || parsed.Path == "/") && !parsed.ForceQuery && parsed.RawQuery == "" && parsed.Fragment == "" {
+		host := strings.ToLower(parsed.Hostname())
+		if host == "localhost" || host == "127.0.0.1" || host == "::1" {
+			return nil
+		}
+		ip, err := netip.ParseAddr(host)
+		if err == nil && ip.Is4() && ip.IsPrivate() && host == allowedPrivateIP {
+			return nil
+		}
 	}
-	host := strings.ToLower(parsed.Hostname())
-	if parsed.Scheme != "http" || parsed.User != nil || !(host == "localhost" || host == "127.0.0.1" || host == "::1") {
-		return fmt.Errorf("artifact endpoint must be a local HTTP endpoint; refusing %q", raw)
-	}
-	return nil
+	return errors.New("artifact endpoint must be loopback or the explicitly allowed private emulator IP")
 }
 
 func NewArtifactStoreFromEnvironment() (*artifacts.Store, error) {
@@ -641,7 +672,7 @@ func NewArtifactStoreFromEnvironment() (*artifacts.Store, error) {
 	if endpoint == "" || bucket == "" {
 		return nil, nil
 	}
-	if err := validateArtifactEndpoint(endpoint); err != nil {
+	if err := validateArtifactEndpoint(endpoint, os.Getenv("PCP_ARTIFACT_PRIVATE_IP")); err != nil {
 		return nil, err
 	}
 	region := os.Getenv("PCP_ARTIFACT_REGION")

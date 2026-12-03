@@ -169,7 +169,7 @@ type ValkeyView struct {
 	Desired       bool   `json:"desired"`
 	Shards        int32  `json:"shards,omitempty"`
 	Replicas      int32  `json:"replicas,omitempty"`
-	ReadyReplicas int32  `json:"readyReplicas,omitempty"`
+	ReadyReplicas *int32 `json:"readyReplicas,omitempty"`
 	State         string `json:"state"`
 }
 
@@ -280,13 +280,16 @@ func (data *snapshot) detail(environment *platformv1alpha1.PlatformEnvironment) 
 		for i := range data.valkeys.Items {
 			candidate := &data.valkeys.Items[i]
 			if candidate.Namespace == environment.Namespace && hasOwnerUID(candidate, environment.UID) {
-				valkey.ReadyReplicas = candidate.Status.ReadyReplicas
+				valkey.ReadyReplicas = &candidate.Status.ReadyReplicas
 				valkey.State = "Pending"
 				if meta.IsStatusConditionTrue(candidate.Status.Conditions, "Ready") {
 					valkey.State = "Ready"
 				}
 				break
 			}
+		}
+		if valkey.State == "Requested" && resourceSet != nil && hasOwnerUID(resourceSet, environment.UID) {
+			valkey.State = targetValkeyState(environment, resourceSet)
 		}
 		detail.Valkey = valkey
 	}
@@ -295,6 +298,27 @@ func (data *snapshot) detail(environment *platformv1alpha1.PlatformEnvironment) 
 		detail.Evidence = EvidenceView{PlanDigest: latest.Status.PlanDigest, PlanReportRef: latest.Status.PlanReportRef, PlanReportDigest: latest.Status.PlanReportDigest, TerminalResultRef: latest.Status.TerminalResultRef, TerminalResultDigest: latest.Status.TerminalResultDigest, SourceBundleDigest: latest.Status.SourceBundleDigest, TargetDiscoveryDigest: latest.Status.TargetDiscoveryDigest}
 	}
 	return detail
+}
+
+// targetValkeyState projects the Controller's observed remote workload without
+// requesting target credentials or guessing a ready-replica count.
+func targetValkeyState(environment *platformv1alpha1.PlatformEnvironment, set *platformv1alpha1.ResourceSet) string {
+	for _, owned := range set.Status.Inventory {
+		if owned.Group != "cache.halter.io" || owned.Resource != "valkeyclusters" || owned.UID == "" ||
+			owned.OwnershipID == "" || owned.OwnershipID != set.Spec.OwnershipID || owned.ReadinessPolicy != "RequireReady" ||
+			owned.TargetIdentityDigest == "" || owned.TargetIdentityDigest != set.Status.TargetIdentityDigest {
+			continue
+		}
+		ready := findReady(set.Status.Conditions)
+		if ready != nil && ready.Status == metav1.ConditionTrue && ready.Reason == "RuntimeReady" &&
+			ready.ObservedGeneration == set.Generation && set.Status.ObservedGeneration == set.Generation &&
+			environment.Status.ObservedGeneration == environment.Generation && !set.Status.MutationBlocked &&
+			!set.Spec.MutationFence && set.DeletionTimestamp.IsZero() {
+			return "Ready"
+		}
+		return "Pending"
+	}
+	return "Requested"
 }
 
 func classView(class *platformv1alpha1.EnvironmentClass) ClassView {

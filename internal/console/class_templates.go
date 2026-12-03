@@ -18,7 +18,6 @@ import (
 
 // Templates are reusable configuration snapshots, independent of admitted
 // EnvironmentClasses. Saving one never creates an environment or Terraform run.
-const classTemplateNamespace = "default"
 const classTemplatePrefix = "pcp-class-template-"
 const classTemplateLabel = "platform.example.io/configuration-kind"
 
@@ -36,8 +35,8 @@ type ClassTemplate struct {
 	Redacted  bool   `json:"redacted"`
 }
 
-func isClassTemplate(config *corev1.ConfigMap) bool {
-	return config.Namespace == classTemplateNamespace && strings.HasPrefix(config.Name, classTemplatePrefix) &&
+func (s *Server) isClassTemplate(config *corev1.ConfigMap) bool {
+	return config.Namespace == s.templateNamespace && strings.HasPrefix(config.Name, classTemplatePrefix) &&
 		config.Labels[classTemplateLabel] == "class-template" && config.Labels["platform.example.io/managed-by"] == "platform-api"
 }
 
@@ -54,13 +53,13 @@ func templateView(config *corev1.ConfigMap) (ClassTemplate, error) {
 
 func (s *Server) listClassTemplates(w http.ResponseWriter, r *http.Request) {
 	var configs corev1.ConfigMapList
-	if err := s.client.List(r.Context(), &configs, client.InNamespace(classTemplateNamespace), client.MatchingLabels{classTemplateLabel: "class-template", "platform.example.io/managed-by": "platform-api"}); err != nil {
+	if err := s.client.List(r.Context(), &configs, client.InNamespace(s.templateNamespace), client.MatchingLabels{classTemplateLabel: "class-template", "platform.example.io/managed-by": "platform-api"}); err != nil {
 		s.writeObjectError(w, err, "ClassTemplate")
 		return
 	}
 	values := make([]ClassTemplate, 0, len(configs.Items))
 	for _, config := range configs.Items {
-		if !isClassTemplate(&config) {
+		if !s.isClassTemplate(&config) {
 			continue
 		}
 		value, err := templateView(&config)
@@ -100,7 +99,7 @@ func (s *Server) createClassTemplate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	config := &corev1.ConfigMap{
-		ObjectMeta: metav1.ObjectMeta{Namespace: classTemplateNamespace, Name: classTemplatePrefix + request.Name, Labels: map[string]string{classTemplateLabel: "class-template", "platform.example.io/managed-by": "platform-api"}},
+		ObjectMeta: metav1.ObjectMeta{Namespace: s.templateNamespace, Name: classTemplatePrefix + request.Name, Labels: map[string]string{classTemplateLabel: "class-template", "platform.example.io/managed-by": "platform-api"}},
 		Data:       map[string]string{"template.json": string(content)},
 	}
 	if err := s.client.Create(r.Context(), config); err != nil {
@@ -133,11 +132,11 @@ func (s *Server) deleteClassTemplate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var config corev1.ConfigMap
-	if err := s.client.Get(r.Context(), client.ObjectKey{Namespace: classTemplateNamespace, Name: classTemplatePrefix + name}, &config); err != nil {
+	if err := s.client.Get(r.Context(), client.ObjectKey{Namespace: s.templateNamespace, Name: classTemplatePrefix + name}, &config); err != nil {
 		s.writeObjectError(w, err, "ClassTemplate")
 		return
 	}
-	if !isClassTemplate(&config) {
+	if !s.isClassTemplate(&config) {
 		writeError(w, http.StatusNotFound, "NotFound", "ClassTemplate was not found")
 		return
 	}

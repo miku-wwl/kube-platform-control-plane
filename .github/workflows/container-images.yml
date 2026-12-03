@@ -15,11 +15,15 @@ on:
       - 'config/terraform/runner.tfrc'
       - 'test/fixtures/terraform/aws-compatible-basic/**'
   push:
-    tags: ['images/v*']
+    tags: ['images/v*', 'images/console-v*']
   workflow_dispatch:
     inputs:
       publish:
         description: Publish from an existing images/vMAJOR.MINOR.PATCH tag
+        type: boolean
+        default: false
+      console:
+        description: Verify or publish only the Console image
         type: boolean
         default: false
 
@@ -36,6 +40,7 @@ jobs:
     uses: ./.github/workflows/build-images.yml
     with:
       publish: false
+      console: ${{ inputs.console == true }}
 
   release:
     if: github.repository == 'miku-wwl/kube-platform-control-plane' && (github.event_name == 'push' || inputs.publish)
@@ -47,3 +52,4 @@ jobs:
     uses: ./.github/workflows/build-images.yml
     with:
       publish: true
+      console: ${{ startsWith(github.ref, 'refs/tags/images/console-v') || inputs.console == true }}

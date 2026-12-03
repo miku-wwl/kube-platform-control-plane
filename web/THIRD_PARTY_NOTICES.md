@@ -6,7 +6,9 @@ tooling from shadcn-admin by Sat Naing, pinned at
 The original copyright and MIT terms are reproduced in
 [LICENSE-shadcn-admin](public/licenses/shadcn-admin.LICENSE).
 
-The frontend loads Inter and Manrope from Google Fonts, as in the upstream
-template. Both font families are available under the SIL Open Font License.
-[Inter terms](https://github.com/google/fonts/blob/main/ofl/inter/OFL.txt) ·
-[Manrope terms](https://github.com/google/fonts/blob/main/ofl/manrope/OFL.txt)
+The Console serves local Latin subsets of [Inter v20](https://fonts.google.com/specimen/Inter)
+and [Manrope v23](https://fonts.google.com/specimen/Manrope). Other characters
+use the system fallback, including Chinese. Both families use the SIL Open
+Font License. The original notices are included in the build.
+[Inter license](public/licenses/Inter.LICENSE) ·
+[Manrope license](public/licenses/Manrope.LICENSE)

@@ -208,11 +208,11 @@ func TestDraftValidationUsesReadyClassAndPolicyBounds(t *testing.T) {
 }
 
 func TestArtifactEndpointRejectsNonLocalHost(t *testing.T) {
-	if err := validateArtifactEndpoint("http://localhost:4566"); err != nil {
+	if err := validateArtifactEndpoint("http://localhost:4566", ""); err != nil {
 		t.Fatalf("local endpoint rejected: %v", err)
 	}
 	for _, endpoint := range []string{"https://localhost:4566", "http://example.com:4566", "http://127.0.0.1.evil.test:4566"} {
-		if err := validateArtifactEndpoint(endpoint); err == nil {
+		if err := validateArtifactEndpoint(endpoint, ""); err == nil {
 			t.Fatalf("non-local endpoint %q accepted", endpoint)
 		}
 	}
@@ -650,5 +650,19 @@ func TestSlugIsDNSLabel(t *testing.T) {
 	name := slugName(strings.Repeat("中文", 8), "dev-small")
 	if len(name) == 0 || len(name) > 63 {
 		t.Fatalf("invalid slug %q", name)
+	}
+}
+
+func TestDeployedArtifactEndpointBoundToPrivateIP(t *testing.T) {
+	if err := validateArtifactEndpoint("http://172.20.0.1:14566", "172.20.0.1"); err != nil {
+		t.Fatal(err)
+	}
+	for _, value := range []string{
+		"http://172.20.0.2:14566", "http://example.invalid:14566",
+		"http://172.20.0.1:14566/bucket", "http://172.20.0.1:14566/?debug",
+	} {
+		if err := validateArtifactEndpoint(value, "172.20.0.1"); err == nil {
+			t.Errorf("accepted an unbound endpoint: %s", value)
+		}
 	}
 }
