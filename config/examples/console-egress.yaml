@@ -1,0 +1,26 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: console-installation-egress
+  namespace: platform-system
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: kpcp-console
+  policyTypes: [Egress]
+  egress:
+    # Replace with the management API Service IP and its local endpoint IP.
+    - to:
+        - ipBlock:
+            cidr: 192.0.2.10/32
+        - ipBlock:
+            cidr: 192.0.2.11/32
+      ports:
+        - {protocol: TCP, port: 443}
+        - {protocol: TCP, port: 6443}
+    # Replace with the private LocalStack IP and actual port.
+    - to:
+        - ipBlock:
+            cidr: 192.0.2.12/32
+      ports:
+        - {protocol: TCP, port: 4566}

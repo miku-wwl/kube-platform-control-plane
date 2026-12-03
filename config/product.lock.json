@@ -1,0 +1,19 @@
+{
+  "version": "0.4.0",
+  "platform": "linux/amd64",
+  "console": {
+    "reference": "ghcr.io/miku-wwl/kpcp-console@sha256:c7c044b1450c82dd41818b47ff960e8a62075ffbb696d61b3122e1b805f73556",
+    "version": "2.1.1",
+    "sourceRevision": "ff188f4510038d1a7af45c2d9a59b48309d37f87",
+    "sourceTag": "images/console-v2.1.1",
+    "buildRun": 47229762189
+  },
+  "controller": {
+    "reference": "ghcr.io/miku-wwl/kpcp-controller@sha256:c3148360302e3586f33b3a4541399a04d9e33f17fe3d730db93c63f28ef53522",
+    "version": "0.3.5",
+    "sourceRevision": "733336df11f801300c15b5fb4152d475eb31edae",
+    "sourceTag": "images/controller-v0.3.5",
+    "buildRun": 47230498271
+  },
+  "backendLock": "images.lock.json"
+}

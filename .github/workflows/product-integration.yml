@@ -1,0 +1,80 @@
+name: Product integration
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  attestations: read
+
+jobs:
+  lifecycle:
+    name: Browser and Kubernetes product lifecycle
+    if: github.repository == 'miku-wwl/kube-platform-control-plane' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 42
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: pnpm/action-setup@v6.1.1
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Install the pinned browser test tools
+        working-directory: web
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+      - name: Verify product pins, provenance and signed SBOM
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          lock=config/product.lock.json
+          backend=config/images.lock.json
+          kubectl kustomize config/overlays/product > "$RUNNER_TEMP/product.yaml"
+          kubectl kustomize config/halter > "$RUNNER_TEMP/target.yaml"
+          for component in console controller runner halter; do
+            if [[ "$component" == console || "$component" == controller ]]; then
+              ref=$(jq -er --arg c "$component" '.[$c].reference' "$lock")
+              revision=$(jq -er --arg c "$component" '.[$c].sourceRevision' "$lock")
+              source_tag=$(jq -er --arg c "$component" '.[$c].sourceTag' "$lock")
+              test "$(git rev-list -n 1 "$source_tag")" = "$revision"
+            else
+              ref=$(jq -er --arg c "$component" '.images[$c]' "$backend")
+              revision=$(jq -er .sourceRevision "$backend")
+            fi
+            [[ "$ref" =~ ^ghcr.io/miku-wwl/kpcp-$component@sha256:[0-9a-f]{64}$ ]]
+            [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+            if [[ "$component" == halter ]]; then
+              grep -Fx "        image: $ref" "$RUNNER_TEMP/target.yaml"
+            elif [[ "$component" == runner ]]; then
+              grep -F "image: $ref" config/examples/environment-class.yaml
+            else
+              grep -Fx "        image: $ref" "$RUNNER_TEMP/product.yaml"
+            fi
+            for predicate in https://slsa.dev/provenance/v1 https://spdx.dev/Document/v2.3; do
+              gh attestation verify "oci://$ref" --repo "$GITHUB_REPOSITORY" --source-digest "$revision" \
+                --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/build-images.yml" --predicate-type "$predicate"
+            done
+          done
+      - name: Run the isolated browser product lifecycle
+        run: bash e2e/product/lab.sh
+      - name: Retain the sanitized receipts and browser captures
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: product-acceptance
+          path: |
+            ${{ runner.temp }}/product-evidence/receipt.json
+            ${{ runner.temp }}/product-evidence/screenshots/*.png
+          if-no-files-found: ignore
+          retention-days: 14

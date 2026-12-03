@@ -1,0 +1,18 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../localstack
+  - ../../console
+patches:
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: platform-control-plane
+        namespace: platform-system
+      spec:
+        template:
+          spec:
+            containers:
+              - name: manager
+                image: ghcr.io/miku-wwl/kpcp-controller@sha256:c3148360302e3586f33b3a4541399a04d9e33f17fe3d730db93c63f28ef53522
