@@ -9,6 +9,9 @@ on:
       console:
         type: boolean
         default: false
+      controller:
+        type: boolean
+        default: false
 
 jobs:
   image:
@@ -18,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(inputs.console && '[{"component":"console","dockerfile":"console.Dockerfile"}]' || '[{"component":"controller","dockerfile":"Dockerfile"},{"component":"runner","dockerfile":"runner.Dockerfile"},{"component":"halter","dockerfile":"config/halter/Dockerfile"}]') }}
+        include: ${{ fromJSON(inputs.console && '[{"component":"console","dockerfile":"console.Dockerfile"}]' || inputs.controller && '[{"component":"controller","dockerfile":"Dockerfile"}]' || '[{"component":"controller","dockerfile":"Dockerfile"},{"component":"runner","dockerfile":"runner.Dockerfile"},{"component":"halter","dockerfile":"config/halter/Dockerfile"}]') }}
     env:
       LOCAL_IMAGE: kpcp-${{ matrix.component }}:candidate
       IMAGE: ghcr.io/miku-wwl/kpcp-${{ matrix.component }}
@@ -38,6 +41,7 @@ jobs:
           if [[ "$PUBLISH" == true ]]; then
             prefix=images/v
             if [[ "$LOCAL_IMAGE" == kpcp-console:* ]]; then prefix=images/console-v; fi
+            if [[ "$GITHUB_REF" == refs/tags/images/controller-v* && "$LOCAL_IMAGE" == kpcp-controller:* ]]; then prefix=images/controller-v; fi
             [[ "$GITHUB_REF" =~ ^refs/tags/$prefix([0-9]+\.[0-9]+\.[0-9]+)$ ]]
             version="${BASH_REMATCH[1]}"
             git merge-base --is-ancestor "$GITHUB_SHA" origin/main

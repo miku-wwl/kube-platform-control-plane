@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/miku-wwl/kube-platform-control-plane/internal/cloud"
+	"maps"
+	"strconv"
 	"strings"
 
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -130,6 +132,17 @@ func runnerServiceAccountIdentityDigest(name, managementRoleARN string) string {
 	}{ServiceAccountName: name, ManagementRoleARN: managementRoleARN})
 }
 
+// A class opts into the environment's capacity through a single literal
+// binding. Ordinary module inputs retain their existing values.
+func classStackInputs(inputs map[string]string, nodeCount int32) map[string]string {
+	if inputs["node_count"] != "kpcp:environment-node-count" {
+		return inputs
+	}
+	result := maps.Clone(inputs)
+	result["node_count"] = strconv.FormatInt(int64(nodeCount), 10)
+	return result
+}
+
 func buildClassInfraStack(environment *platformv1alpha1.PlatformEnvironment, class *platformv1alpha1.EnvironmentClass, name string, target platformv1alpha1.TargetReference, runnerName string) (*platformv1alpha1.InfraStack, error) {
 	approval := class.Spec.ApprovalPolicy
 	if approval == "" {
@@ -150,7 +163,7 @@ func buildClassInfraStack(environment *platformv1alpha1.PlatformEnvironment, cla
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: environment.Namespace},
 		Spec: platformv1alpha1.InfraStackSpec{
 			ExecutionProfile: class.Spec.ExecutionProfile.DeepCopy(),
-			Variables:        platformv1alpha1.VariablesSpec{Values: class.Spec.Inputs},
+			Variables:        platformv1alpha1.VariablesSpec{Values: classStackInputs(class.Spec.Inputs, environment.Spec.Capacity.NodeCount)},
 			Source:           class.Spec.Source, Backend: class.Spec.Backend, Workspace: environment.Name, Capacity: environment.Spec.Capacity,
 			Executor: runner, DesiredState: platformv1alpha1.DesiredStatePresent, ApprovalPolicy: approval,
 			OwnerEnvironmentUID:                string(environment.UID),
