@@ -1,12 +1,12 @@
 FROM node:24-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS web
-WORKDIR /src
-COPY web/package.json web/pnpm-lock.yaml web/pnpm-workspace.yaml web/
-RUN corepack enable && pnpm --dir web install --frozen-lockfile
-COPY web/ web/
-COPY config/images.lock.json config/images.lock.json
-COPY config/examples/environment-class.yaml config/examples/environment-class.yaml
-COPY config/halter/release.json config/halter/release.json
-RUN pnpm --dir web build && test -s web/dist/index.html
+WORKDIR /src/web
+COPY web/package.json web/pnpm-lock.yaml web/pnpm-workspace.yaml ./
+RUN corepack enable && test "$(pnpm --version)" = '12.23.0' && pnpm install --frozen-lockfile
+COPY web/ ./
+COPY config/images.lock.json /src/config/images.lock.json
+COPY config/examples/environment-class.yaml /src/config/examples/environment-class.yaml
+COPY config/halter/release.json /src/config/halter/release.json
+RUN pnpm build && test -s dist/index.html
 
 FROM golang:1.27.4-alpine@sha256:ea30e25680a5470bac02b08bb0e0a735fb75bd0ab7d431b9b95ee0abef362586 AS api
 WORKDIR /src
