@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"bytes"
 	"context"
 	"testing"
 
@@ -13,6 +14,7 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
 	platform "github.com/miku-wwl/kube-platform-control-plane/api/v1alpha1"
 )
@@ -23,7 +25,23 @@ func TestClassFinalizerProtectsUsageAndReleasesAfterEnvironmentRemoval(t *testin
 	_ = platform.AddToScheme(scheme)
 	class := &platform.EnvironmentClass{ObjectMeta: metav1.ObjectMeta{Name: "dev-class", Generation: 1}}
 	environment := &platform.PlatformEnvironment{ObjectMeta: metav1.ObjectMeta{Name: "dev", Namespace: "default"}, Spec: platform.PlatformEnvironmentSpec{ClassRef: &corev1.LocalObjectReference{Name: class.Name}}}
-	kube := fake.NewClientBuilder().WithScheme(scheme).WithStatusSubresource(class).WithObjects(class, environment).Build()
+	kube := fake.NewClientBuilder().WithScheme(scheme).WithStatusSubresource(class).WithObjects(class, environment).
+		WithInterceptorFuncs(interceptor.Funcs{
+			Update: func(_ context.Context, _ client.WithWatch, object client.Object, _ ...client.UpdateOption) error {
+				t.Fatalf("updating %T could reserialize an immutable Class spec", object)
+				return nil
+			},
+			Patch: func(ctx context.Context, kube client.WithWatch, object client.Object, patch client.Patch, opts ...client.PatchOption) error {
+				data, err := patch.Data(object)
+				if err != nil {
+					return err
+				}
+				if bytes.Contains(data, []byte(`"spec"`)) {
+					t.Fatalf("finalizer patch modifies immutable spec: %s", data)
+				}
+				return kube.Patch(ctx, object, patch, opts...)
+			},
+		}).Build()
 	reconciler := &EnvironmentClassReconciler{Client: kube, Scheme: scheme}
 	request := ctrl.Request{NamespacedName: types.NamespacedName{Name: class.Name}}
 	for i := 0; i < 2; i++ {

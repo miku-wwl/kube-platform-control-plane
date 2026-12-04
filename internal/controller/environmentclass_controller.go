@@ -49,8 +49,10 @@ func (r *EnvironmentClassReconciler) Reconcile(ctx context.Context, req ctrl.Req
 			return r.updateClassStatus(ctx, &class, usage, metav1.ConditionFalse, "ClassInUse", "EnvironmentClass is in use and cannot be destructively deleted")
 		}
 		if containsString(class.Finalizers, environmentClassFinalizer) {
+			before := class.DeepCopy()
 			class.Finalizers = removeString(class.Finalizers, environmentClassFinalizer)
-			if err := r.Update(ctx, &class); err != nil && !apierrors.IsNotFound(err) {
+			patch := client.MergeFromWithOptions(before, client.MergeFromWithOptimisticLock{})
+			if err := r.Patch(ctx, &class, patch); err != nil && !apierrors.IsNotFound(err) {
 				return ctrl.Result{}, err
 			}
 		}
@@ -61,8 +63,12 @@ func (r *EnvironmentClassReconciler) Reconcile(ctx context.Context, req ctrl.Req
 		return r.updateClassStatus(ctx, &class, usage, metav1.ConditionFalse, "ClassSpecChanged", "EnvironmentClass spec changed after admission; create a new versioned class")
 	}
 	if !containsString(class.Finalizers, environmentClassFinalizer) {
+		// A full typed update can normalize an equivalent duration literal
+		// and thereby change the immutable wire representation of the spec.
+		before := class.DeepCopy()
 		class.Finalizers = append(class.Finalizers, environmentClassFinalizer)
-		if err := r.Update(ctx, &class); err != nil {
+		patch := client.MergeFromWithOptions(before, client.MergeFromWithOptimisticLock{})
+		if err := r.Patch(ctx, &class, patch); err != nil {
 			return ctrl.Result{}, err
 		}
 		return ctrl.Result{Requeue: true}, nil

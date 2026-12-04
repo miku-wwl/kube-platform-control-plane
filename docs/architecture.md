@@ -34,7 +34,8 @@ flowchart LR
 
 The Console image reads Kubernetes through its dedicated ServiceAccount and
 uses the immutable artifact store to render the selected Plan. The Controller
-owns scheduling, locks, convergence and recovery. Deployment separates the
+owns execution admission, convergence and recovery. Terraform acquires the
+native S3 state lock. Deployment separates the
 management and target API identities even on a single physical host.
 [Runtime access and setup](deployment.md#start-the-local-console)
 

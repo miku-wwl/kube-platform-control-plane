@@ -258,7 +258,8 @@ kubectl --kubeconfig "$lab/target" config view --raw -o json |
     | .contexts[0].context.user="runtime"
   ' > "$lab/target-for-controller"
 target_uid=$(t get namespace kube-system -o jsonpath='{.metadata.uid}')
-test "$target_uid" != "$(m get namespace kube-system -o jsonpath='{.metadata.uid}')"
+management_uid=$(m get namespace kube-system -o jsonpath='{.metadata.uid}')
+test "$target_uid" != "$management_uid"
 jq --arg uid "$target_uid" --arg context "$PRODUCT_TARGET" \
   '.[0].identity.incarnationId=$uid | .[0].identity.clusterName=$context | .[0].connection.kubeContext=$context | .[0].connection.endpoint=("kubeconfig:"+$context)' \
   config/examples/targets.example.json > "$lab/targets.json"
@@ -433,18 +434,61 @@ for purpose in live recovery; do
   kubectl create --dry-run=client -f config/examples/environment-class.yaml -o json |
     jq --arg name "product-$purpose" --arg endpoint "$endpoint" --arg artifacts "$PRODUCT_ARTIFACTS" \
       --arg target "$PRODUCT_TARGET" --arg targetUID "$target_uid" --arg bucket "$PRODUCT_NS-$purpose" \
-      --arg source "http://$gateway:18080/fixture.git" --arg revision "$module_revision" '
+      --arg source "http://$gateway:18080/fixture.git" --arg revision "$module_revision" --arg purpose "$purpose" '
       .metadata.name=$name | .spec.source={url:$source,revision:$revision,path:"."}
       | .spec.target.clusterName=$target | .spec.target.incarnationID=$targetUID
       | .spec.target.connectionProfileRef=("kubeconfig:"+$target)
       | .spec.executionProfile.s3Endpoint=$endpoint | .spec.executionProfile.stsEndpoint=$endpoint
       | .spec.executionProfile.artifactBucket=$artifacts
-      | .spec.inputs={bucket_name:$bucket,node_count:"kpcp:environment-node-count",
+      | .spec.inputs={bucket_name:$bucket,node_count:(if $purpose=="live" then "kpcp:environment-node-count" else "1" end),
                        target_cluster_name:$target,target_endpoint:("kubeconfig:"+$target),target_incarnation_id:$targetUID}
       | .spec.capacityBounds={minNodeCount:1,maxNodeCount:3,maxEnvironments:1}
     ' | m apply --server-side -f -
 done
-m wait --for=condition=Ready environmentclass/product-live environmentclass/product-recovery --timeout=150s
+# A typed round trip canonicalizes durations. A dry-run demonstrates why a
+# finalizer reconciliation must leave these immutable spec fields untouched.
+if m get environmentclass/product-live -o json |
+  jq '.spec.backend.lockTimeout="1m0s" | .spec.executor.executionTimeout="15m0s"' |
+  m replace --dry-run=server -f - > "$lab/class-transition.log" 2>&1; then
+  echo 'A change to the immutable class representation was accepted.'
+  exit 1
+fi
+grep -Fq 'EnvironmentClass spec is immutable' "$lab/class-transition.log"
+echo 'Immutable EnvironmentClass duration representation verified.'
+if ! m wait --for=condition=Ready environmentclass/product-live environmentclass/product-recovery --timeout=50s; then
+  m -n platform-system get lease -o custom-columns='NAME:.metadata.name,HOLDER:.spec.holderIdentity'
+  m -n platform-system logs -l app.kubernetes.io/name=platform-control-plane -c manager --tail=35 |
+    jq -Rc 'fromjson? | select(.level=="error") | {
+      message:.msg,
+      detail:(.error // "" | gsub("eyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+";"[redacted]"))
+    }'
+  exit 1
+fi
+m get environmentclass/product-live -o json |
+  jq -e '.spec.backend.lockTimeout=="60s" and .spec.executor.executionTimeout=="15m"' > /dev/null
+
+stage='enrolled target identity negative'
+m apply --server-side -f - <<EOF
+apiVersion: platform.example.io/v1alpha1
+kind: ResourceSet
+metadata: {name: target-incarnation-negative, namespace: $PRODUCT_NS}
+spec:
+  ownershipID: $PRODUCT_NS-target-negative
+  runtimeMutationAllowed: true
+  target:
+    provider: kubernetes
+    account: local
+    region: local
+    clusterName: $PRODUCT_TARGET
+    connectionProfileRef: kubeconfig:$PRODUCT_TARGET
+    incarnationID: $management_uid
+EOF
+m -n "$PRODUCT_NS" wait --for='jsonpath={.status.conditions[?(@.type=="Ready")].reason}=RuntimeTargetRejected' \
+  resourceset/target-incarnation-negative --timeout=100s
+m -n "$PRODUCT_NS" get resourceset/target-incarnation-negative -o json |
+  jq -e '((.status.inventory//[]) | length)==0 and ((.status.pendingInventory//[]) | length)==0' >/dev/null
+m -n "$PRODUCT_NS" delete resourceset/target-incarnation-negative --wait --timeout=45s
+export PRODUCT_TARGET_NEGATIVE=RuntimeTargetRejected
 
 stage='browser product lifecycle'
 node e2e/product/browser.mjs

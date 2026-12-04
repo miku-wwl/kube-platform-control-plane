@@ -27,7 +27,10 @@ const recovery = 'release-recovery'
 const bindingKeys = ['planRunUID','planDigest','executionContextDigest','effectivePlanInputDigest','planReportRef','planReportDigest']
 const receipt = {
   commit, runID, namespace, passed: [], screenshots: [], environments: {}, imageIdentities: {},
-  boundary: { kubernetesUnavailableStatus: Number(process.env.PRODUCT_KUBERNETES_NEGATIVE) },
+  boundary: {
+    kubernetesUnavailableStatus: Number(process.env.PRODUCT_KUBERNETES_NEGATIVE),
+    wrongTarget: process.env.PRODUCT_TARGET_NEGATIVE,
+  },
 }
 const images = JSON.parse(await readFile(imageFile, 'utf8'))
 const product = JSON.parse(await readFile('config/product.lock.json', 'utf8'))
@@ -165,6 +168,7 @@ async function approve(page, env, plan, { negatives=false, capture=false } = {})
   if (capture) {
     await page.reload({waitUntil:'domcontentloaded'})
     await heading(page, plan.metadata.name).waitFor()
+    await page.getByText('Plan topology',{exact:true}).first().waitFor()
     await shot(page, 'terraform-plan')
   }
   if (negatives) {
@@ -200,15 +204,21 @@ async function application(plan, expected) {
     run.spec.operation === 'Apply' && run.spec.planRunUID === plan.metadata.uid && run.status?.executionOutcome === expected))
   const jobUID = observed.status.jobUID
   assert(jobUID, 'The Runner Job UID is required')
-  const pod = get(management, '-n', namespace, 'pods').items.find(p => p.metadata.ownerReferences?.some(ref => ref.uid === jobUID))
-  assert(pod, 'No Pod bound to the recorded Job UID')
+  const pod = await eventually('terminal Runner Pod for Job UID', () => get(management,'-n',namespace,'pods').items.find(p =>
+    p.metadata.ownerReferences?.some(ref=>ref.uid===jobUID) &&
+    p.status.containerStatuses?.some(item=>item.name==='terraform-runner' && item.state.terminated)),
+  {seconds:45})
   bookImage(pod,'terraform-runner',backend.images.runner)
   assert.equal(observed.spec.planDigest,plan.status.planDigest)
   assert.equal(observed.spec.planRef,plan.status.planRef)
   assert.equal(observed.spec.workspace,plan.spec.workspace)
   assert.equal(observed.spec.source.type,'RetainedBundle')
   assert.equal(observed.spec.source.digest,plan.status.sourceBundleDigest)
+  assert.equal(pod.spec.serviceAccountName,observed.spec.runnerServiceAccountName)
+  const terminal = pod.status.containerStatuses.find(item=>item.name==='terraform-runner')?.state.terminated
+  assert(Number.isInteger(terminal?.exitCode))
   return { runUID: observed.metadata.uid, jobUID, outcome: observed.status.executionOutcome,
+    runnerIdentity:pod.spec.serviceAccountName, runnerExitCode:terminal.exitCode,
     sourceBundleDigest: observed.spec.source.digest, evidenceCaptured: observed.status.evidenceCaptured === true,
     terminalDigest: observed.status.terminalResultDigest, recoveryVerified: observed.status.recoveryVerified === true }
 }
@@ -283,6 +293,7 @@ try {
   assert(ready.artifactPreview && ready.aiProvider==='deterministic')
   assert.equal((await api('/api/unknown')).status,404)
   assert.equal(receipt.boundary.kubernetesUnavailableStatus,503)
+  assert.equal(receipt.boundary.wrongTarget,'RuntimeTargetRejected')
   const noJson = await api('/api/environments',{method:'POST',body:'{}'})
   assert.equal(noJson.status,415)
   receipt.boundary.nonJSON = noJson.status
@@ -309,6 +320,18 @@ try {
   stage = 'create and apply'
   const env = await create(page,primary,'product-live',true)
   const plan = await planFor(env,'Reconcile')
+  const pendingDetail = await api(environmentAPI(primary)).then(res=>res.json())
+  assert(['Requested','Pending'].includes(pendingDetail.valkey.state))
+  receipt.boundary.runtimeBeforeApply=pendingDetail.valkey.state
+  await setFault({method:'GET',path:'^/'+artifacts+'/runs/'+plan.metadata.uid+'/plan-visualization\\.json$',action:'status',status:503})
+  try {
+    const unavailable = await api(runAPI(plan)+'/plan').then(res=>res.json())
+    assert.equal(unavailable.available,false)
+    assert.equal(ownedBuckets('live').length,0)
+    receipt.boundary.failedArtifactRead=true
+  } finally {
+    await setFault(null)
+  }
   const firstLocks = await lockSample(plan.spec.workspace)
   const immutable = verifyImmutablePlan(plan)
   const first = await approve(page,env,plan,{capture:true,negatives:true})
@@ -316,6 +339,7 @@ try {
   await page.reload({waitUntil:'domcontentloaded'})
   first.runner = await application(plan,'Succeeded')
   assert(first.runner.evidenceCaptured && first.runner.terminalDigest)
+  assert.equal(scoped('terraformruns').filter(run=>run.spec.planRunUID===first.planRunUID && run.spec.operation==='Apply').length,1)
   first.state = state(first.workspace)
   first.nativeLock = await lockSample(first.workspace,firstLocks)
   receipt.environments[primary].operations.push(first)
@@ -348,6 +372,7 @@ try {
   await page.getByText('Halter Valkey',{exact:true}).first().waitFor()
   const halterAPI = await api(environmentAPI(primary)).then(res=>res.json())
   assert.equal(halterAPI.valkey.state,'Ready')
+  await page.getByText('Ready',{exact:true}).first().waitFor()
   await shot(page, 'halter-runtime')
   pass('Separate target runtime, current Halter condition and Valkey read/write')
 
@@ -381,6 +406,9 @@ try {
   assert.equal(ownedBuckets('live').length,3)
   assert.equal(scoped('terraformruns').filter(run=>run.spec.planRunUID===update.planRunUID && run.spec.operation==='Apply').length,1)
   receipt.environments[primary].operations.push(update)
+  await eventually('current readiness after capacity update', () => hasCondition(kubeEnv(primary),'Ready','True','EnvironmentReady'))
+  assert.equal(get(target,'-n',cacheNamespace,'valkeyclusters.cache.halter.io').items[0].metadata.uid,cluster.metadata.uid)
+  assert.equal(redis('GET',key),'verified-product')
   pass('Capacity generation, independently approved Apply, and continued state lineage')
 
   stage = 'deployment lifecycle and browser views'
@@ -402,6 +430,7 @@ try {
   assert.equal(scoped('terraformruns').filter(run=>run.spec.planRunUID===update.planRunUID && run.spec.operation==='Apply').length,1)
   receipt.consoleRestart = true
   await navigate(page, '/', 'Dashboard')
+  await page.getByRole('link',{name:primary,exact:true}).waitFor()
   await shot(page, 'dashboard-light')
   await button(page,'Toggle theme').click()
   await page.getByRole('menuitem',{name:'Dark',exact:true}).click()
@@ -420,6 +449,16 @@ try {
   await shot(page,'mobile-navigation')
   await page.keyboard.press('Escape')
   await page.setViewportSize({width:1440,height:900})
+  await navigate(page,'/settings?section=language','Settings')
+  await page.getByRole('combobox',{name:'Display language'}).click()
+  await page.getByRole('option',{name:'简体中文'}).click()
+  await page.locator('html[lang=zh-CN]').waitFor()
+  await page.reload({waitUntil:'domcontentloaded'})
+  await heading(page,'设置').waitFor()
+  await page.getByRole('combobox',{name:'显示语言'}).click()
+  await page.getByRole('option',{name:'English'}).click()
+  await page.locator('html[lang=en]').waitFor()
+  receipt.bilingualNavigation = true
   pass('Console restart, existing state query, history navigation and responsive production views')
 
   stage = 'normal independent Destroy'
@@ -436,12 +475,16 @@ try {
   const volumes = get(target,'pv').items
   assert(pvcIDs.every(id=>retained.some(p=>p.metadata.uid===id) || volumes.some(p=>p.spec.claimRef?.uid===id && p.spec.persistentVolumeReclaimPolicy==='Retain')))
   receipt.environments[primary].operations.push(destroy)
-  receipt.environments[primary].cleanup = { ownedBucketsAbsent:true, halterRemoved:true, retainedStorage:pvcIDs.length, finalized:true }
+  const removed = await api(environmentAPI(primary))
+  assert.equal(removed.status,404)
+  receipt.environments[primary].cleanup = { ownedBucketsAbsent:true, halterRemoved:true, retainedStorage:pvcIDs.length,
+    finalized:true, consoleStatus:removed.status }
   pass('Distinct Destroy plan and approval, runtime deletion, retained storage, and normal finalization')
 
   stage = 'real E04 Recovery'
   const recoveryEnv = await create(page,recovery,'product-recovery',false)
   const ambiguousPlan = await planFor(recoveryEnv,'Reconcile')
+  assert.notEqual(ambiguousPlan.spec.workspace,first.workspace)
   // Withhold the terminal receipt for this isolated apply, while the S3
   // resource and state mutations still use the real Runner and emulator.
   await setFault({method:'PUT',path:'^/'+artifacts+'/runs/[0-9a-f-]+/terminal-result\\.json$',action:'status',status:403})
@@ -452,7 +495,7 @@ try {
   } finally {
     await setFault(null)
   }
-  assert(!ambiguous.evidenceCaptured && ownedBuckets('recovery').length===2)
+  assert(!ambiguous.evidenceCaptured && ambiguous.runnerExitCode>0 && ownedBuckets('recovery').length===2)
   const fenced = await eventually('RecoveryRequired durable fence', () => {
     const object = stackOf(recoveryEnv)
     return hasCondition(object,'Ready','Unknown','RecoveryRequired') && object
@@ -462,6 +505,7 @@ try {
   await page.getByText(/recovery required/i).first().waitFor()
   await shot(page,'recovery-required')
   await deleteFromConsole(page,recovery)
+  await eventually('durable recovery mutation fence', () => stackOf(recoveryEnv)?.spec.mutationFence === true)
   kubectl(management,'-n',namespace,'annotate','infrastack',fenced.metadata.name,
     'platform.example.io/recovery-request='+ambiguous.runUID+'/product')
   const recoveryPlan = await planFor(recoveryEnv,'Recovery',0,ambiguous.runUID)
@@ -476,6 +520,7 @@ try {
   assert(correction.state.serial > observedState.serial)
   await eventually('Recovery normal finalization', () => !kubeEnv(recovery))
   assert.deepEqual(ownedBuckets('recovery'),[])
+  assert.equal((await api(environmentAPI(recovery))).status,404)
   receipt.recovery = { scenario:'E04', original:ambiguous, observedState, correction, fenceObserved:true, finalized:true }
   pass('Uncertain terminal receipt, visible mutation fence, fresh Recovery approval and normal cleanup')
 

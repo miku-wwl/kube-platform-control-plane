@@ -32,6 +32,41 @@ identified by their own Actions commit, digest pins and receipts.
 [Product pins](../config/product.lock.json) ·
 [Hosted integration workflow](../.github/workflows/product-integration.yml)
 
+### Security and support scope
+
+The component images use the existing Critical gate. Console 2.1.1 and
+Controller 0.3.5 each passed their build, scan and signing workflows.
+The hosted product workflow independently scans the pinned Runner and
+Halter digests against its current vulnerability database.
+[Console build](https://github.com/miku-wwl/kube-platform-control-plane/actions/runs/47229762189) ·
+[Controller build](https://github.com/miku-wwl/kube-platform-control-plane/actions/runs/47230498271) ·
+[Reused image scan records](https://github.com/miku-wwl/kube-platform-control-plane/actions/runs/47233369613)
+
+The first product rescan counted zero Critical rows in both reused
+images. Runner had 9 High, 18 Medium and 2 Unknown rows. Three High rows
+report one BusyBox issue in three subpackages. The advisory describes
+the OpenRC service configuration of the BusyBox HTTP daemon. The
+Runner starts as a Go executable, with no OpenRC boot or HTTP listener
+in the accepted profile. Six High rows cover three OpenSSL advisories
+across two APKs. The upstream severity is Low for those issues. They
+involve QUIC peers, CMS/PKCS7 with CRL checking, and DANE-enabled TLS
+clients. The accepted emulator route uses explicit HTTP, Go clients,
+pinned module sources and restricted egress. The installed packages
+remain older than the Alpine fixes.
+[CVE record](https://www.cve.org/CVERecord?id=CVE-2026-140044) ·
+[OpenSSL advisories](https://www.openssl-library.org/news/vulnerabilities-3.5/index.html) ·
+[Alpine 3.24 security data](https://secdb.alpinelinux.org/v3.24/main.json)
+
+The remaining Runner rows include Terraform module-fetching, Git,
+OpenSSL, BusyBox, Go and OpenTelemetry dependencies. The product test
+uses a reviewed, commit-pinned module, a read-only provider mirror and
+approved local Git and emulator routes. These findings matter when
+operators expand source or network trust. Halter had 2 Medium and
+3 Low rows for WebSocket and OpenTelemetry dependencies. Its pinned
+compatibility and dependency patches stay in the deployment. The
+product scope uses Kubernetes reconciliation and Valkey TCP with no
+public console or metrics ingress.
+
 ## Earlier container builds
 
 The [v0.3.4 source release record](https://github.com/miku-wwl/kube-platform-control-plane/blob/v0.3.4/docs/release.md)
@@ -42,7 +77,7 @@ and [images/v0.3.2](https://github.com/miku-wwl/kube-platform-control-plane/tree
 
 ## Container distribution 0.3.4
 
-The [current image lock](../config/images.lock.json) pins three signed
+The [backend image lock](../config/images.lock.json) pins three signed
 Linux amd64 images built from
 [`images/v0.3.4`](https://github.com/miku-wwl/kube-platform-control-plane/tree/images/v0.3.4).
 Runner keeps Terraform 1.17.2 and AWS Provider 6.74.0. The build verifies the
