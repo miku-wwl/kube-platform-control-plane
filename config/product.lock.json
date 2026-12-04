@@ -9,11 +9,11 @@
     "buildRun": 47229762189
   },
   "controller": {
-    "reference": "ghcr.io/miku-wwl/kpcp-controller@sha256:c3148360302e3586f33b3a4541399a04d9e33f17fe3d730db93c63f28ef53522",
-    "version": "0.3.5",
-    "sourceRevision": "733336df11f801300c15b5fb4152d475eb31edae",
-    "sourceTag": "images/controller-v0.3.5",
-    "buildRun": 47230498271
+    "reference": "ghcr.io/miku-wwl/kpcp-controller@sha256:0addf4810312ab624af8fbe17ca9c59b81b00ef57e5cf160b1962175ef36689b",
+    "version": "0.3.6",
+    "sourceRevision": "81e20d00b0bc4b9f67dbfd4bf36b09a8114d8e46",
+    "sourceTag": "images/controller-v0.3.6",
+    "buildRun": 47249474664
   },
   "backendLock": "images.lock.json"
 }

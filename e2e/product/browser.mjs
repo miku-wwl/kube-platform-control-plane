@@ -144,10 +144,16 @@ async function planFor(env, mode, afterGeneration = 0, original = undefined) {
   return eventually('saved '+mode+' Plan', () => {
     const stack = stackOf(env)
     if (!stack) return false
-    return scoped('terraformruns').find(run => run.spec.operation === 'Plan' &&
+    const runs = scoped('terraformruns').filter(run => run.spec.operation === 'Plan' &&
       run.spec.stackRef.name === stack.metadata.name && run.spec.infraStackGeneration > afterGeneration &&
-      (original ? run.spec.recovery?.runUID === original : !run.spec.recovery && run.spec.planMode === mode) &&
-      stack.status?.latestPlanRunRef?.name === run.metadata.name && run.status?.planRef && run.status?.planDigest && run.status?.planReportRef && run.status?.planReportDigest &&
+      (original ? run.spec.recovery?.runUID === original : !run.spec.recovery && run.spec.planMode === mode))
+    const rejected = runs.find(run => ['Rejected','Failed'].includes(run.status?.executionOutcome))
+    if (rejected) {
+      const reason = rejected.status.conditions?.find(condition=>condition.type==='Ready')?.reason
+      throw new Error(mode + ' Plan ended with ' + rejected.status.executionOutcome + ' (' + reason + ')')
+    }
+    return runs.find(run => stack.status?.latestPlanRunRef?.name === run.metadata.name &&
+      run.status?.planRef && run.status?.planDigest && run.status?.planReportRef && run.status?.planReportDigest &&
       ['ChangesPresent','NoChange'].includes(run.status.executionOutcome))
   })
 }

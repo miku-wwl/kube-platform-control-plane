@@ -26,7 +26,8 @@ focused callback rerun and completed Guard teardown.
 ## Product integration
 
 The product overlay composes the Console and Go API image, an updated
-Controller with an opt-in Terraform capacity binding, and the original
+Controller with an opt-in Terraform capacity binding and metadata-only
+EnvironmentClass finalization, and the original
 0.3.4 Runner and Halter digests. Product integration results are
 identified by their own Actions commit, digest pins and receipts.
 [Product pins](../config/product.lock.json) ·
@@ -35,11 +36,11 @@ identified by their own Actions commit, digest pins and receipts.
 ### Security and support scope
 
 The component images use the existing Critical gate. Console 2.1.1 and
-Controller 0.3.5 each passed their build, scan and signing workflows.
+Controller 0.3.6 each passed their build, scan and signing workflows.
 The hosted product workflow independently scans the pinned Runner and
 Halter digests against its current vulnerability database.
 [Console build](https://github.com/miku-wwl/kube-platform-control-plane/actions/runs/47229762189) ·
-[Controller build](https://github.com/miku-wwl/kube-platform-control-plane/actions/runs/47230498271) ·
+[Controller build](https://github.com/miku-wwl/kube-platform-control-plane/actions/runs/47249474664) ·
 [Reused image scan records](https://github.com/miku-wwl/kube-platform-control-plane/actions/runs/47233369613)
 
 The first product rescan counted zero Critical rows in both reused

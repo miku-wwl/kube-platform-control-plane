@@ -15,4 +15,4 @@ patches:
           spec:
             containers:
               - name: manager
-                image: ghcr.io/miku-wwl/kpcp-controller@sha256:c3148360302e3586f33b3a4541399a04d9e33f17fe3d730db93c63f28ef53522
+                image: ghcr.io/miku-wwl/kpcp-controller@sha256:0addf4810312ab624af8fbe17ca9c59b81b00ef57e5cf160b1962175ef36689b
