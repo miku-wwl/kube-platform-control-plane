@@ -571,8 +571,9 @@ try {
   await setFault({method:'PUT',path:'^/'+artifacts+'/runs/[0-9a-f-]+/terminal-result\\.json$',action:'status',status:403})
   let ambiguous
   try {
-    await approve(page,recoveryEnv,ambiguousPlan)
+    const original = await approve(page,recoveryEnv,ambiguousPlan)
     ambiguous = await application(ambiguousPlan,'Indeterminate')
+    original.runner = ambiguous
   } finally {
     await setFault(null)
   }
@@ -581,10 +582,22 @@ try {
     const object = stackOf(recoveryEnv)
     return hasCondition(object,'Ready','Unknown','RecoveryRequired') && object
   })
+  const projection = await eventually('live Recovery API projection', async () => {
+    const detail = await api(environmentAPI(recovery)).then(res=>res.json())
+    return detail.infrastructureDetail?.condition?.reason==='RecoveryRequired' &&
+      detail.runtimeDetail?.mutationBlocked &&
+      detail.terraformRuns?.some(run=>run.uid===ambiguous.runUID && run.outcome==='Indeterminate') && detail
+  })
+  assert.equal(projection.infrastructure,'Unknown')
   await navigate(page, detailPath(recovery), recovery)
+  await page.getByRole('tab',{name:'Infrastructure',exact:true}).click()
+  await page.getByText(/^Recovery\s?Required$/i).waitFor()
   await page.getByRole('tab',{name:'Recovery',exact:true}).click()
-  await page.getByText(/recovery required/i).first().waitFor()
+  await page.getByText('Indeterminate',{exact:true}).waitFor()
+  await page.getByText('Blocked',{exact:true}).waitFor()
   await shot(page,'recovery-required')
+  receipt.recovery = {scenario:'E04', original:ambiguous, fenceObserved:true,
+    infrastructureReason:projection.infrastructureDetail.condition.reason, browserOutcome:'Indeterminate', finalized:false}
   await deleteFromConsole(page,recovery)
   await eventually('durable recovery mutation fence', () => stackOf(recoveryEnv)?.spec.mutationFence === true)
   kubectl(management,'-n',namespace,'annotate','infrastack',fenced.metadata.name,
@@ -602,7 +615,7 @@ try {
   await eventually('Recovery normal finalization', () => !kubeEnv(recovery))
   assert.deepEqual(ownedBuckets('recovery'),[])
   assert.equal((await api(environmentAPI(recovery))).status,404)
-  receipt.recovery = { scenario:'E04', original:ambiguous, observedState, correction, fenceObserved:true, finalized:true }
+  Object.assign(receipt.recovery,{observedState,correction,finalized:true})
   pass('Uncertain terminal receipt, visible mutation fence, fresh Recovery approval and normal cleanup')
 
   assert.deepEqual(unexpected,[])
