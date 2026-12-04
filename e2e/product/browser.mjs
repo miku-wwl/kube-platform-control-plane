@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
+import { createInterface } from 'node:readline'
 import { setTimeout as delay } from 'node:timers/promises'
 
 const require = createRequire(resolve('web/package.json'))
@@ -67,6 +68,40 @@ async function eventually(label, check, { seconds = 260, interval = 2000 } = {})
   }
   throw new Error('Timed out waiting for ' + label)
 }
+// Watch events retain terminal identity even when normal finalization garbage
+// collects the owned Runs and Pods before the next direct API read.
+const watchers = []
+function watchOwned(kind) {
+  const source = spawn('kubectl', ['--context',management,'-n',namespace,'get',kind,
+    '--watch','--output-watch-events','-o','json'], {stdio:['ignore','pipe','inherit']})
+  const json = spawn('jq', ['--unbuffered','-c','.'], {stdio:['pipe','pipe','inherit']})
+  source.stdout.pipe(json.stdin)
+  const snapshots = new Map()
+  const lines = createInterface({input:json.stdout})
+  lines.on('line', line => {
+    const event = JSON.parse(line)
+    const record = event.object
+    if (record?.metadata?.uid && record.metadata.namespace === namespace) {
+      snapshots.set(record.metadata.uid,record)
+    }
+  })
+  const watch = {
+    snapshots,
+    check() {
+      assert(source.exitCode === null && json.exitCode === null, 'Kubernetes watch stopped for ' + kind)
+    },
+    close() {
+      lines.close()
+      source.stdout.unpipe(json.stdin)
+      source.kill()
+      json.kill()
+    },
+  }
+  watchers.push(watch)
+  return watch
+}
+let watchedRuns
+let watchedPods
 async function api(path, options) {
   return fetch(origin + path, { signal: AbortSignal.timeout(20000), ...options })
 }
@@ -168,6 +203,12 @@ async function approve(page, env, plan, { negatives=false, capture=false } = {})
   const route = detailPath(name) + '/plan/' + plan.metadata.name
   const path = runAPI(plan) + '/approve'
   const exact = planBinding(plan)
+  await eventually('active Run and Pod watches before approval', () => {
+    watchedRuns.check()
+    watchedPods.check()
+    return watchedRuns.snapshots.has(plan.metadata.uid) &&
+      [...watchedPods.snapshots.values()].some(pod=>pod.metadata.ownerReferences?.some(ref=>ref.uid===plan.status.jobUID))
+  },{seconds:25,interval:300})
   await navigate(page, route, plan.metadata.name)
   const projection = await api(runAPI(plan) + '/plan').then(res => res.json())
   assert(projection.available && projection.graph)
@@ -209,14 +250,23 @@ async function approve(page, env, plan, { negatives=false, capture=false } = {})
   return operation
 }
 async function application(plan, expected) {
-  const observed = await eventually('Runner terminal '+expected, () => scoped('terraformruns').find(run =>
-    run.spec.operation === 'Apply' && run.spec.planRunUID === plan.metadata.uid && run.status?.executionOutcome === expected))
+  const observed = await eventually('Runner terminal '+expected, () => {
+    watchedRuns.check()
+    const run = [...watchedRuns.snapshots.values()].find(item=>item.spec.operation==='Apply' && item.spec.planRunUID===plan.metadata.uid)
+    const outcome = run?.status?.executionOutcome
+    if (outcome === expected) return run
+    if (['Rejected','Failed','Succeeded','Indeterminate'].includes(outcome)) {
+      throw new Error('The watched Apply ended with ' + outcome + ' instead of ' + expected)
+    }
+    return false
+  })
   const jobUID = observed.status.jobUID
   assert(jobUID, 'The Runner Job UID is required')
-  const pod = await eventually('terminal Runner Pod for Job UID', () => get(management,'-n',namespace,'pods').items.find(p =>
-    p.metadata.ownerReferences?.some(ref=>ref.uid===jobUID) &&
-    p.status.containerStatuses?.some(item=>item.name==='terraform-runner' && item.state.terminated)),
-  {seconds:45})
+  const pod = await eventually('terminal Runner Pod for Job UID', () => {
+    watchedPods.check()
+    return [...watchedPods.snapshots.values()].find(p=>p.metadata.ownerReferences?.some(ref=>ref.uid===jobUID) &&
+      p.status.containerStatuses?.some(item=>item.name==='terraform-runner' && item.state.terminated))
+  },{seconds:45})
   bookImage(pod,'terraform-runner',backend.images.runner)
   assert.equal(observed.spec.planDigest,plan.status.planDigest)
   assert.equal(observed.spec.planRef,plan.status.planRef)
@@ -226,10 +276,25 @@ async function application(plan, expected) {
   assert.equal(pod.spec.serviceAccountName,observed.spec.runnerServiceAccountName)
   const terminal = pod.status.containerStatuses.find(item=>item.name==='terraform-runner')?.state.terminated
   assert(Number.isInteger(terminal?.exitCode))
-  return { runUID: observed.metadata.uid, jobUID, outcome: observed.status.executionOutcome,
+  const receipt = {runUID:observed.metadata.uid, jobUID, outcome:observed.status.executionOutcome,
     runnerIdentity:pod.spec.serviceAccountName, runnerExitCode:terminal.exitCode,
-    sourceBundleDigest: observed.spec.source.digest, evidenceCaptured: observed.status.evidenceCaptured === true,
-    terminalDigest: observed.status.terminalResultDigest, recoveryVerified: observed.status.recoveryVerified === true }
+    sourceBundleDigest:observed.spec.source.digest, evidenceCaptured:observed.status.evidenceCaptured === true,
+    terminalDigest:observed.status.terminalResultDigest, recoveryVerified:observed.status.recoveryVerified === true}
+  if (expected === 'Succeeded') {
+    const terminalObject = 's3://' + artifacts + '/runs/' + receipt.runUID + '/terminal-result.json'
+    const data = execFileSync('docker',['exec',emulator,'awslocal','s3','cp',terminalObject,'-'])
+    assert.equal('sha256:'+createHash('sha256').update(data).digest('hex'),receipt.terminalDigest)
+    const stored = JSON.parse(data)
+    assert.equal(stored.terraformRunUID,receipt.runUID)
+    assert.equal(stored.jobUID,jobUID)
+    assert.equal(stored.operation,'Apply')
+    assert.equal(stored.executionOutcome,'Succeeded')
+    assert.equal(stored.planDigest,plan.status.planDigest)
+    assert.equal(stored.planRef,plan.status.planRef)
+    assert.equal(stored.terraformExitCode,0)
+    receipt.durableTerminalVerified = true
+  }
+  return receipt
 }
 function state(workspace) {
   assert.match(workspace,/^[a-z0-9-]+$/)
@@ -297,6 +362,8 @@ try {
   })
   const page = await context.newPage()
   page.on('pageerror', error => unexpected.push(error.message))
+  watchedRuns = watchOwned('terraformruns')
+  watchedPods = watchOwned('pods')
   await forward()
   const ready = await api('/api/health').then(res => res.json())
   assert(ready.artifactPreview && ready.aiProvider==='deterministic')
@@ -547,6 +614,7 @@ try {
   throw error
 } finally {
   forwarding?.kill()
+  for (const watcher of watchers) watcher.close()
   await browser.close()
   await writeFile(join(out,'receipt.json'),JSON.stringify(receipt,null,2)+'\n')
 }
