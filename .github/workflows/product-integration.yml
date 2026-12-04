@@ -34,7 +34,7 @@ jobs:
         working-directory: web
         run: |
           pnpm install --frozen-lockfile
-          pnpm exec playwright install --with-deps chromium
+          pnpm exec playwright install chromium
       - name: Verify product pins, provenance and signed SBOM
         id: pins
         env:
