@@ -19,7 +19,10 @@ and requires JSON for intent writes. Kubernetes grants the Console
 ServiceAccount only the operations described below. The application
 supports one local trusted operator. Shared console access, session
 authentication and multi-user authorization have no supported deployment
-profile. [Product deployment](deployment.md#start-the-local-console)
+profile. The sidebar release shortcut opens the v0.3.4 backend record.
+The product lock records the deployed Console and Controller versions.
+[Product deployment](deployment.md#start-the-local-console) ·
+[Product pins](../config/product.lock.json)
 
 ## Run locally
 

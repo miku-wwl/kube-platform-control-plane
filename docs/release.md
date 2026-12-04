@@ -33,6 +33,28 @@ identified by their own Actions commit, digest pins and receipts.
 [Product pins](../config/product.lock.json) ·
 [Hosted integration workflow](../.github/workflows/product-integration.yml)
 
+### Product v0.4.0 acceptance
+
+One hosted run exercised the published Console, Controller, Runner and
+Halter against separate Kubernetes APIs and an isolated external LocalStack.
+A browser-created Environment completed its exact Saved Plan Apply, a
+separately approved capacity update, and independent Destroy. The update
+advanced the state serial from 2 to 3 on the same lineage. Halter reported
+current-generation KPCPReady and Valkey accepted writes and reads with three
+bound claims. Destroy removed the owned application and emulator buckets
+through normal finalizers while retaining the three claims for review.
+
+The representative E04 fault withheld the terminal result of an actual
+mutation. The Console showed its Indeterminate outcome and blocked
+runtime. The recovery used a fresh, separately approved Plan on the same
+workspace and lineage. The receipt binds the original and recovery Run,
+Job, Plan, approval and terminal identities. Both environments finalized,
+Terraform removed the fixture bootstrap buckets, and both hosted
+Kubernetes clusters retired. The public bundle includes ten original
+browser captures and hashes for the underlying evidence.
+[Successful hosted acceptance](https://github.com/miku-wwl/kube-platform-control-plane/actions/runs/47258459273) ·
+[Product release and downloads](https://github.com/miku-wwl/kube-platform-control-plane/releases/tag/v0.4.0)
+
 ### Integration findings
 
 The first hosted acceptance exposed an incomplete Controller egress list
@@ -45,6 +67,13 @@ The integration job retains the actual server-side rejection of the
 changed spec and checks that normal admission preserves both literals.
 [First hosted run](https://github.com/miku-wwl/kube-platform-control-plane/actions/runs/47232112869) ·
 [Live diagnosis with Controller 0.3.5](https://github.com/miku-wwl/kube-platform-control-plane/actions/runs/47249475425)
+
+The hosted driver now takes terminal Run and Pod observations from
+Kubernetes watches and independently verifies the immutable S3 terminal
+result. That preserves test evidence across normal cascading finalization.
+The public run history retains the earlier driver failures.
+[Destroy observation race](https://github.com/miku-wwl/kube-platform-control-plane/actions/runs/47253946615) ·
+[First complete Destroy and original E04 observation](https://github.com/miku-wwl/kube-platform-control-plane/actions/runs/47256994991)
 
 ### Security and support scope
 

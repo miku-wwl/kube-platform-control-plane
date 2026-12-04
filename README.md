@@ -36,14 +36,16 @@ flowchart LR
   current-generation readiness. Halter manages Valkey slots, replication,
   rollout and storage.
 
-## Deploy the product
+## Deploy KPCP Product v0.4.0
 
-The Linux amd64 product overlay installs the Controller and the Console
+Use the product source tag and the published Linux amd64 images.
+The product overlay installs the Controller and the Console
 with its Go Platform API on the management cluster. The browser and API
 share a single origin. The target cluster runs the pinned Halter operator
 and Valkey. Supply two Kubernetes contexts, an external LocalStack endpoint,
 and a target StorageClass. Follow the deployment guide to create the
 installation settings and the first EnvironmentClass.
+[Product release and acceptance assets](https://github.com/miku-wwl/kube-platform-control-plane/releases/tag/v0.4.0) ·
 [Deployment guide](docs/deployment.md)
 
 ~~~sh
@@ -77,8 +79,10 @@ and inspect fenced Recovery and Halter Valkey state.
 | --- | --- |
 | ![Console environment inventory dashboard](docs/images/console-dashboard.png) | ![Console Plan evidence and approval](docs/images/console-plan-review.png) |
 
-The captures come from the Console V2 release's Go API fixture. Use Node.js 24
-and `pnpm --dir web install --frozen-lockfile` to start local development.
+The captures show the published Console in the hosted product acceptance.
+The environment and Plan came from Kubernetes and Terraform. Use Node.js
+24 and `pnpm --dir web install --frozen-lockfile` for local development.
+[Hosted product acceptance](https://github.com/miku-wwl/kube-platform-control-plane/actions/runs/47258459273)
 [Local setup, same-origin API and limits](docs/console.md) ·
 [GitHub Actions CI](https://github.com/miku-wwl/kube-platform-control-plane/actions/workflows/ci.yml)
 
