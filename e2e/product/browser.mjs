@@ -84,7 +84,7 @@ async function shot(page, file) {
   await page.screenshot({ path: join(staged, file + '.png'), animations: 'disabled', caret: 'hide' })
   receipt.screenshots.push(file + '.png')
 }
-function bookImage(pod, name, reference) {
+function bookImage(pod, name, reference, component = name) {
   const container = pod.spec.containers.find(item => item.name === name)
   const observed = pod.status.containerStatuses?.find(item => item.name === name)
   assert.equal(container?.image, reference)
@@ -94,7 +94,7 @@ function bookImage(pod, name, reference) {
   const digests = [expectedDigest, candidate.config]
   if (reference === halter.operandImage) digests.push(halter.operandLinuxAMD64Image.split('@')[1])
   assert(digests.some(digest => observed?.imageID?.endsWith(digest)), 'Unexpected image ID for ' + name)
-  receipt.imageIdentities[name] = { reference, imageID: observed.imageID, config: candidate.config, sourceRevision: candidate.revision }
+  receipt.imageIdentities[component] = { reference, imageID: observed.imageID, config: candidate.config, sourceRevision: candidate.revision }
 }
 function deploymentPod(ctx, ns, selector) {
   return get(ctx, '-n', ns, 'pods', '-l', selector).items.find(item =>
@@ -171,6 +171,8 @@ async function approve(page, env, plan, { negatives=false, capture=false } = {})
   await navigate(page, route, plan.metadata.name)
   const projection = await api(runAPI(plan) + '/plan').then(res => res.json())
   assert(projection.available && projection.graph)
+  assert.equal(projection.graph.terraformRunUID,plan.metadata.uid)
+  assert.equal(projection.graph.planDigest,exact.planDigest)
   if (capture) {
     await page.reload({waitUntil:'domcontentloaded'})
     await heading(page, plan.metadata.name).waitFor()
@@ -200,10 +202,11 @@ async function approve(page, env, plan, { negatives=false, capture=false } = {})
     assert.equal(scoped('changeapprovals').filter(item => item.spec.planRunUID === plan.metadata.uid).length, 1)
     Object.assign(receipt.staleAndDuplicatePlanSubmissions, { duplicate: duplicate.status, canonicalApprovals: 1 })
   }
-  assert.equal(projection.graph.runUID,plan.metadata.uid)
-  assert.equal(projection.graph.planDigest,exact.planDigest)
-  return { ...exact, approvalUID: approval.metadata.uid, mode: plan.spec.planMode, planRef: plan.status.planRef,
-    workspace:plan.spec.workspace, stackGeneration: plan.spec.infraStackGeneration }
+  const operation = { ...exact, approvalUID: approval.metadata.uid, mode: plan.spec.planMode, planRef: plan.status.planRef,
+    workspace:plan.spec.workspace, providerLockfileDigest:plan.status.terraformLockfileDigest,
+    stackGeneration:plan.spec.infraStackGeneration }
+  receipt.environments[name].operations.push(operation)
+  return operation
 }
 async function application(plan, expected) {
   const observed = await eventually('Runner terminal '+expected, () => scoped('terraformruns').find(run =>
@@ -318,9 +321,9 @@ try {
   assert.equal(consolePod.spec.securityContext.runAsUser,65532)
   assert.equal(consolePod.spec.containers[0].securityContext.readOnlyRootFilesystem,true)
   bookImage(consolePod,'console',product.console.reference)
-  bookImage(deploymentPod(management,'platform-system','app.kubernetes.io/name=platform-control-plane'),'manager',product.controller.reference)
+  bookImage(deploymentPod(management,'platform-system','app.kubernetes.io/name=platform-control-plane'),'manager',product.controller.reference,'controller')
   const op = get(target, '-n','valkey-cluster-operator-system','pods').items.find(p => p.status.phase==='Running' && p.spec.containers.some(c => c.image===backend.images.halter))
-  bookImage(op,op.spec.containers.find(c => c.image===backend.images.halter).name,backend.images.halter)
+  bookImage(op,op.spec.containers.find(c => c.image===backend.images.halter).name,backend.images.halter,'halter')
   pass('Clean installation, digest-bound deployment, same-origin API, and negative requests')
 
   stage = 'create and apply'
@@ -348,7 +351,6 @@ try {
   assert.equal(scoped('terraformruns').filter(run=>run.spec.planRunUID===first.planRunUID && run.spec.operation==='Apply').length,1)
   first.state = state(first.workspace)
   first.nativeLock = await lockSample(first.workspace,firstLocks)
-  receipt.environments[primary].operations.push(first)
   assert.equal(ownedBuckets('live').length,2)
   await eventually('current Environment readiness', () => hasCondition(kubeEnv(primary),'Ready','True','EnvironmentReady'))
   pass('Environment browser creation, immutable plan, exact approval and actual apply')
@@ -411,7 +413,6 @@ try {
   assert(update.state.serial>first.state.serial)
   assert.equal(ownedBuckets('live').length,3)
   assert.equal(scoped('terraformruns').filter(run=>run.spec.planRunUID===update.planRunUID && run.spec.operation==='Apply').length,1)
-  receipt.environments[primary].operations.push(update)
   await eventually('current readiness after capacity update', () => hasCondition(kubeEnv(primary),'Ready','True','EnvironmentReady'))
   assert.equal(get(target,'-n',cacheNamespace,'valkeyclusters.cache.halter.io').items[0].metadata.uid,cluster.metadata.uid)
   assert.equal(redis('GET',key),'verified-product')
@@ -480,7 +481,6 @@ try {
   const retained = get(target,'-n',cacheNamespace,'pvc').items
   const volumes = get(target,'pv').items
   assert(pvcIDs.every(id=>retained.some(p=>p.metadata.uid===id) || volumes.some(p=>p.spec.claimRef?.uid===id && p.spec.persistentVolumeReclaimPolicy==='Retain')))
-  receipt.environments[primary].operations.push(destroy)
   const removed = await api(environmentAPI(primary))
   assert.equal(removed.status,404)
   receipt.environments[primary].cleanup = { ownedBucketsAbsent:true, halterRemoved:true, retainedStorage:pvcIDs.length,

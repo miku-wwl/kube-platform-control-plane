@@ -33,6 +33,19 @@ identified by their own Actions commit, digest pins and receipts.
 [Product pins](../config/product.lock.json) ·
 [Hosted integration workflow](../.github/workflows/product-integration.yml)
 
+### Integration findings
+
+The first hosted acceptance exposed an incomplete Controller egress list
+in the fixture. Diagnostic runs then established that assigning the
+EnvironmentClass finalizer with a full typed update reserialized duration
+literals such as `60s` and `15m`. Kubernetes rejected the updated spec at
+the immutability boundary. Controller 0.3.6 patches only metadata with
+an optimistic resource-version check, including when removing a finalizer.
+The integration job retains the actual server-side rejection of the
+changed spec and checks that normal admission preserves both literals.
+[First hosted run](https://github.com/miku-wwl/kube-platform-control-plane/actions/runs/47232112869) ·
+[Live diagnosis with Controller 0.3.5](https://github.com/miku-wwl/kube-platform-control-plane/actions/runs/47249475425)
+
 ### Security and support scope
 
 The component images use the existing Critical gate. Console 2.1.1 and
