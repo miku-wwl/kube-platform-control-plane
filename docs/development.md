@@ -35,7 +35,9 @@ Vite and the production preview.
 The [image workflow](../.github/workflows/container-images.yml) builds
 Linux amd64 images for relevant pull requests and for manual verification.
 SemVer release builds use an annotated `images/vMAJOR.MINOR.PATCH` source
-tag on a commit reachable from `main`. The workflow publishes the exact
+tag for the backend or an `images/console-vMAJOR.MINOR.PATCH` or
+`images/controller-vMAJOR.MINOR.PATCH` source tag for one component,
+on a commit reachable from `main`. The workflow publishes the exact
 tested image with the SemVer and full commit tags. It checks for existing
 tags before pushing and attaches signed provenance and an SPDX SBOM.
 Grype blocks Critical findings. Review the remaining severity levels in
@@ -68,6 +70,25 @@ the pinned test assertions from the historical tag and emits only a
 sanitized receipt. The fixture restricts egress to its Git, emulator and
 Kubernetes API routes. Maintainers can dispatch it from `main` with
 `gh workflow run runner-contract.yml --ref main`.
+
+## Reproduce the product lifecycle
+
+Maintainers can run the browser lifecycle on the repository's hosted
+runner. It anonymously pulls the pinned images and verifies signed
+provenance and SBOM before starting a disposable management cluster,
+target cluster and external LocalStack. The browser works against the
+published Console and the real API. Tests check admission, exact
+approval, ownership, stateful data-plane I/O, update, Recovery and
+independent Destroy. The job uploads only sanitized receipts and
+browser PNG captures. View run details and the commit under test.
+[Hosted integration workflow](../.github/workflows/product-integration.yml)
+
+~~~sh
+gh workflow run product-integration.yml --ref main
+gh run list --workflow product-integration.yml --limit 1
+gh run watch "$RUN_ID" --exit-status
+gh run download "$RUN_ID" --name product-acceptance
+~~~
 
 ## Regression coverage
 

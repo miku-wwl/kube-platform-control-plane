@@ -25,7 +25,10 @@ const origin = 'http://127.0.0.1:' + port
 const primary = 'release-lab'
 const recovery = 'release-recovery'
 const bindingKeys = ['planRunUID','planDigest','executionContextDigest','effectivePlanInputDigest','planReportRef','planReportDigest']
-const receipt = { commit, runID, namespace, passed: [], screenshots: [], environments: {}, imageIdentities: {} }
+const receipt = {
+  commit, runID, namespace, passed: [], screenshots: [], environments: {}, imageIdentities: {},
+  boundary: { kubernetesUnavailableStatus: Number(process.env.PRODUCT_KUBERNETES_NEGATIVE) },
+}
 const images = JSON.parse(await readFile(imageFile, 'utf8'))
 const product = JSON.parse(await readFile('config/product.lock.json', 'utf8'))
 const backend = JSON.parse(await readFile('config/images.lock.json', 'utf8'))
@@ -223,9 +226,27 @@ async function lockSample(workspace, baseline) {
   const records = content.filter(row => row.endsWith(' path=' + key) && /state-lock method=(PUT|DELETE) status=2[0-9]{2} /.test(row))
   if (baseline === undefined) return records.length
   const cycle = records.slice(baseline)
-  const acquired = cycle.findIndex(row => row.includes('method=PUT'))
-  assert(acquired >= 0 && cycle.slice(acquired+1).some(row => row.includes('method=DELETE')), 'Missing successful backend lock cycle')
-  return { nativeS3AcquireAndRelease:true }
+  const acquired = cycle.findIndex(row => row.includes('method=PUT') && row.includes('conditional=true'))
+  assert(acquired >= 0 && cycle.slice(acquired+1).some(row => row.includes('method=DELETE')), 'Missing successful conditional backend lock cycle')
+  return { nativeS3AcquireAndRelease:true, conditionalPut:true }
+}
+function verifyImmutablePlan(plan) {
+  const key = plan.status.planRef
+  assert.equal(key,'runs/'+plan.metadata.uid+'/plan.binary')
+  const ref = 's3://' + artifacts + '/' + key
+  const hash = () => 'sha256:' + createHash('sha256').update(execFileSync('docker',
+    ['exec',emulator,'awslocal','s3','cp',ref,'-'])).digest('hex')
+  assert.equal(hash(),plan.status.planDigest)
+  try {
+    execFileSync('docker',['exec',emulator,'sh','-ec',
+      'file=$(mktemp); trap \'rm -f "$file"\' EXIT; printf fixture > "$file"; awslocal s3api put-object --bucket "$1" --key "$2" --body "$file" --if-none-match "*"',
+      'fixture',artifacts,key], {encoding:'utf8',stdio:'pipe'})
+    assert.fail('The immutable saved Plan accepted a conflicting write')
+  } catch (error) {
+    assert.match(error.stderr || '', /PreconditionFailed|412/)
+  }
+  assert.equal(hash(),plan.status.planDigest)
+  return { conditionalOverwriteRejected:true, digestUnchanged:true }
 }
 function ownedBuckets(purpose) {
   const raw = execFileSync('docker', ['exec',emulator,'awslocal','s3api','list-buckets','--output','json'], {encoding:'utf8'})
@@ -261,15 +282,21 @@ try {
   const ready = await api('/api/health').then(res => res.json())
   assert(ready.artifactPreview && ready.aiProvider==='deterministic')
   assert.equal((await api('/api/unknown')).status,404)
+  assert.equal(receipt.boundary.kubernetesUnavailableStatus,503)
+  const noJson = await api('/api/environments',{method:'POST',body:'{}'})
+  assert.equal(noJson.status,415)
+  receipt.boundary.nonJSON = noJson.status
   const otherOrigin = await api('/api/environments',{method:'POST',headers:{
     'Content-Type':'application/json','Origin':'http://127.0.0.1:18099','X-Forwarded-User':'operator',
   },body:'{}'})
   assert.equal(otherOrigin.status,403)
+  receipt.boundary.foreignOrigin = otherOrigin.status
   const absent = await api('/api/environments',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
     name:'invalid-class-fixture',namespace,classRef:'absent-fixture',nodeCount:1,
   })})
   assert([400,422].includes(absent.status))
   assert.equal(kubeEnv('invalid-class-fixture'),undefined)
+  receipt.boundary.invalidClass = absent.status
   const consolePod = deploymentPod(management,'platform-system','app.kubernetes.io/name=kpcp-console')
   assert.equal(consolePod.spec.securityContext.runAsUser,65532)
   assert.equal(consolePod.spec.containers[0].securityContext.readOnlyRootFilesystem,true)
@@ -283,7 +310,10 @@ try {
   const env = await create(page,primary,'product-live',true)
   const plan = await planFor(env,'Reconcile')
   const firstLocks = await lockSample(plan.spec.workspace)
+  const immutable = verifyImmutablePlan(plan)
   const first = await approve(page,env,plan,{capture:true,negatives:true})
+  first.immutable = immutable
+  await page.reload({waitUntil:'domcontentloaded'})
   first.runner = await application(plan,'Succeeded')
   assert(first.runner.evidenceCaptured && first.runner.terminalDigest)
   first.state = state(first.workspace)
@@ -354,13 +384,21 @@ try {
   pass('Capacity generation, independently approved Apply, and continued state lineage')
 
   stage = 'deployment lifecycle and browser views'
+  const consoleExit = new Promise(resolve => forwarding.once('exit',resolve))
   forwarding.kill()
+  await consoleExit
+  await assert.rejects(api('/api/health'))
+  receipt.boundary.platformAPIUnavailable = true
   kubectl(management,'-n','platform-system','rollout','restart','deployment/kpcp-console')
   kubectl(management,'-n','platform-system','rollout','status','deployment/kpcp-console','--timeout=150s','--request-timeout=155s')
   await forward()
   const read = await api(environmentAPI(primary)).then(res=>res.json())
   assert.equal(read.uid,env.metadata.uid)
   assert.equal(read.nodeCount,2)
+  const prior = await api(runAPI(plan)+'/approve',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify(planBinding(plan))})
+  assert.equal(prior.status,409)
+  receipt.boundary.oldPlanAfterUpdate = prior.status
   assert.equal(scoped('terraformruns').filter(run=>run.spec.planRunUID===update.planRunUID && run.spec.operation==='Apply').length,1)
   receipt.consoleRestart = true
   await navigate(page, '/', 'Dashboard')

@@ -46,6 +46,11 @@ finish() {
   if (( status != 0 )) && [[ -s "$KUBECONFIG" ]]; then
     kubectl --context "$PRODUCT_MGT" get deployment,pods,jobs,platformenvironments,terraformruns -A --request-timeout=5s -o wide || true
     kubectl --context "$PRODUCT_TARGET" get deployment,pods,pvc --all-namespaces --request-timeout=5s || true
+    for kind in environmentclasses platformenvironments infrastacks terraformruns resourcesets; do
+      kubectl --context "$PRODUCT_MGT" get "$kind" -A --request-timeout=5s -o json |
+        jq -c '[.items[] | {name:.metadata.name,outcome:.status.executionOutcome,
+          conditions:[.status.conditions[]? | {type,status,reason,observedGeneration}]}]' || true
+    done
   fi
   for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done
   if $target_created; then "$cli" cluster delete kpcp-product-target || status=1; fi
@@ -58,6 +63,9 @@ finish() {
   fi
   if (( status == 0 )); then
     jq '.isolatedLabTeardown = true' "$PRODUCT_EVIDENCE/receipt.json" > "$lab/receipt.json"
+    mv "$lab/receipt.json" "$PRODUCT_EVIDENCE/receipt.json"
+  elif jq -e '.status=="PASS"' "$PRODUCT_EVIDENCE/receipt.json" >/dev/null; then
+    jq --arg phase "$stage" '.status="FAIL" | .failedPhase=$phase' "$PRODUCT_EVIDENCE/receipt.json" > "$lab/receipt.json"
     mv "$lab/receipt.json" "$PRODUCT_EVIDENCE/receipt.json"
   fi
   exit "$status"
@@ -83,6 +91,8 @@ curl -fsS --retry-all-errors --retry 30 --retry-delay 2 http://127.0.0.1:4566/_l
 
 export PRODUCT_ARTIFACTS="$PRODUCT_NS-artifacts" PRODUCT_STATE="$PRODUCT_NS-state"
 cp config/terraform/localstack-bootstrap/{main.tf,.terraform.lock.hcl} "$lab/bootstrap/"
+# All objects in these fixture-only buckets are disposed of after evidence capture.
+sed -i '/bucket = each.value/a\  force_destroy = true' "$lab/bootstrap/main.tf"
 sudo chown -R 1000:1000 "$lab/bootstrap"
 bootstrap() {
   docker run --rm --network "container:$PRODUCT_EMULATOR" --read-only --user 1000:1000 \
@@ -204,7 +214,8 @@ text = text.replace(old, old + '''		method := response.Request.Method
 		resource := response.Request.URL.Path
 		if (method == http.MethodPut || method == http.MethodDelete) &&
 			strings.HasSuffix(resource, ".tflock") {
-			log.Printf("state-lock method=%s status=%d path=%s", method, response.StatusCode, resource)
+			log.Printf("state-lock method=%s status=%d conditional=%t path=%s", method, response.StatusCode,
+				response.Request.Header.Get("If-None-Match") == "*", resource)
 		}
 ''')
 src.write_text(text)
@@ -216,8 +227,36 @@ socat "TCP-LISTEN:16446,bind=$gateway,reuseaddr,fork" TCP:127.0.0.1:6446 > "$lab
 pids+=("$!")
 # Preserve the target CA and validate its already issued loopback certificate.
 jq -n --arg ip "$gateway" '{server:("https://"+$ip+":16446"),"tls-server-name":"127.0.0.1"}' > "$lab/target-address"
+t apply -f - <<'EOF'
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: kpcp-runtime, namespace: kube-system}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: kpcp-runtime-fixture}
+rules:
+  - apiGroups: [""]
+    resources: [namespaces]
+    verbs: [get, create, patch, update, delete]
+  - apiGroups: [cache.halter.io]
+    resources: [valkeyclusters]
+    verbs: [get, list, create, patch, update, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: kpcp-runtime-fixture}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: kpcp-runtime-fixture}
+subjects: [{kind: ServiceAccount, name: kpcp-runtime, namespace: kube-system}]
+EOF
+test "$(t auth can-i --as=system:serviceaccount:kube-system:kpcp-runtime get secrets -A || :)" = no
+t -n kube-system create token kpcp-runtime --duration=1h > "$lab/target-token"
 kubectl --kubeconfig "$lab/target" config view --raw -o json |
-  jq --slurpfile a "$lab/target-address" '.clusters[0].cluster += $a[0]' > "$lab/target-for-controller"
+  jq --slurpfile a "$lab/target-address" --rawfile token "$lab/target-token" '
+    .clusters[0].cluster += $a[0]
+    | .users = [{name:"runtime",user:{token:($token|rtrimstr("\n"))}}]
+    | .contexts[0].context.user="runtime"
+  ' > "$lab/target-for-controller"
 target_uid=$(t get namespace kube-system -o jsonpath='{.metadata.uid}')
 test "$target_uid" != "$(m get namespace kube-system -o jsonpath='{.metadata.uid}')"
 jq --arg uid "$target_uid" --arg context "$PRODUCT_TARGET" \
@@ -301,6 +340,13 @@ spec:
   egress:
     - to: [{ipBlock: {cidr: "$gateway/32"}}]
       ports: [{port: 14566}, {port: 16446}]
+    - to:
+        - ipBlock: {cidr: "$dns/32"}
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+          podSelector: {matchLabels: {k8s-app: kube-dns}}
+      ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
+    - to: [{ipBlock: {cidr: "$mapi/32"}}, {ipBlock: {cidr: "$mnode/32"}}]
+      ports: [{port: 443}, {port: 6443}]
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -359,6 +405,30 @@ m -n "$PRODUCT_NS" run no-console-ingress --image="$probe" --restart=Never --com
   sh -ec 'if wget -T 4 -O /dev/null "http://$1:8090/api/health"; then exit 1; fi' denied "$pod_ip"
 m -n "$PRODUCT_NS" wait --for=jsonpath='{.status.phase}'=Succeeded pod/no-console-ingress --timeout=120s
 
+stage='product Kubernetes API availability contract'
+m -n platform-system get deployment/kpcp-console -o json |
+  jq '{
+    apiVersion:"v1",kind:"Pod",
+    metadata:{namespace:"platform-system",name:"kpcp-console-api-unavailable",labels:{"app.kubernetes.io/name":"kpcp-console-unavailable"}},
+    spec:.spec.template.spec
+  } | .spec.containers[0] |= (
+    del(.readinessProbe,.startupProbe,.livenessProbe)
+    | .env += [{name:"KUBERNETES_SERVICE_HOST",value:"127.0.0.1"}, {name:"KUBERNETES_SERVICE_PORT",value:"1"}]
+  )' | m create -f -
+m -n platform-system wait --for=jsonpath='{.status.phase}'=Running pod/kpcp-console-api-unavailable --timeout=100s
+m -n platform-system port-forward --address=127.0.0.1 pod/kpcp-console-api-unavailable 18091:8090 > "$lab/offline-forward.log" 2>&1 &
+pids+=("$!")
+curl -fsS --retry 15 --retry-connrefused --retry-delay 1 --max-time 10 http://127.0.0.1:18091/livez >/dev/null
+check_unavailable() {
+  test "$(curl -sS --max-time 12 -o "$lab/offline-response.json" -w '%{http_code}' "http://127.0.0.1:18091$1")" = 503
+  jq -e --arg expected "$2" '.code==$expected' "$lab/offline-response.json" >/dev/null
+}
+check_unavailable /readyz KubernetesUnavailable
+check_unavailable /api/environments KubernetesReadFailed
+m -n platform-system delete pod/kpcp-console-api-unavailable --wait
+export PRODUCT_KUBERNETES_NEGATIVE=503
+
+stage='EnvironmentClass admission'
 for purpose in live recovery; do
   kubectl create --dry-run=client -f config/examples/environment-class.yaml -o json |
     jq --arg name "product-$purpose" --arg endpoint "$endpoint" --arg artifacts "$PRODUCT_ARTIFACTS" \
@@ -380,5 +450,8 @@ stage='browser product lifecycle'
 node e2e/product/browser.mjs
 stage='isolated teardown'
 m delete environmentclass product-live product-recovery --wait=true
-# The owned state has served its evidence purpose. The emulator container is
-# disposable; the normal workloads were already finalized and checked above.
+bootstrap destroy > "$lab/bootstrap-destroy.log" 2>&1 || { tail -n 18 "$lab/bootstrap-destroy.log"; exit 1; }
+docker exec "$PRODUCT_EMULATOR" awslocal s3api list-buckets --output json |
+  jq -e --arg prefix "$PRODUCT_NS-" '([.Buckets[]? | select(.Name|startswith($prefix))] | length) == 0' >/dev/null
+jq '.bootstrapBucketsRemovedByTerraform = true' "$PRODUCT_EVIDENCE/receipt.json" > "$lab/receipt.json"
+mv "$lab/receipt.json" "$PRODUCT_EVIDENCE/receipt.json"

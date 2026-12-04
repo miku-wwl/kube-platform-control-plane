@@ -5,6 +5,22 @@ covers environments, class configuration, plan review, exact approvals,
 Recovery and Halter Valkey readiness. It defaults to English and stores
 language and appearance preferences on the device.
 
+## Product access
+
+The Console image serves the React production build and the Go API on
+the same loopback listener. The server falls back to the SPA for client
+routes such as `/environments/{namespace}/{name}/plan/{run}`. API and asset
+routes keep their own response semantics. The product serves fonts locally
+and uses deterministic drafting.
+
+The trusted operator accesses the pod through a loopback-only
+Kubernetes port-forward. The server checks the loopback host and origin
+and requires JSON for intent writes. Kubernetes grants the Console
+ServiceAccount only the operations described below. The application
+supports one local trusted operator. Shared console access, session
+authentication and multi-user authorization have no supported deployment
+profile. [Product deployment](deployment.md#start-the-local-console)
+
 ## Run locally
 
 Use Node.js 24 and the pnpm version in [web/package.json](../web/package.json).
@@ -32,12 +48,9 @@ example and Halter manifest. Replace the example target incarnation, mock
 credential reference, artifact bucket and emulator routes with the lab
 values described in the deployment guide.
 
-For a static deployment, serve `web/dist` from the web root. Route `/api` to
-the Go Platform API ahead of static route handling. Return `index.html` for
-client routes without a corresponding file, including
-`/environments/{namespace}/{name}/plan/{run}`. Keep the API and Console on
-the same origin. Shared deployments need authentication and access control
-at the gateway.
+For production-style local development, set `PCP_WEB_ROOT` to the
+built `web/dist` directory. The same Go handler then serves the SPA and API
+at `127.0.0.1:8090`. Leave this variable unset when using the Vite proxy.
 
 ## API boundaries
 

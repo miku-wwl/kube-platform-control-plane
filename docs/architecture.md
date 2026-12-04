@@ -18,6 +18,26 @@ flowchart TD
     Target --> Ready[Current-generation Environment ready]
 ```
 
+## Product request path
+
+~~~mermaid
+flowchart LR
+    Browser[Local browser] -->|Kubernetes port-forward| Console[Console and Go API]
+    Console -->|Intent, approval, status| Management[(Management Kubernetes API)]
+    Console -->|Verified Plan view| Artifacts[(External emulator artifacts)]
+    Management --> Controller
+    Controller --> Jobs[Terraform Runner Jobs]
+    Jobs -->|State, native locks, resources| Emulator[External LocalStack]
+    Jobs --> Artifacts
+    Controller -->|Enrolled target API| Halter[Halter and Valkey]
+~~~
+
+The Console image reads Kubernetes through its dedicated ServiceAccount and
+uses the immutable artifact store to render the selected Plan. The Controller
+owns scheduling, locks, convergence and recovery. Deployment separates the
+management and target API identities even on a single physical host.
+[Runtime access and setup](deployment.md#start-the-local-console)
+
 ## Controller and Runner
 
 | Component | Responsibility |
@@ -108,9 +128,12 @@ the [accepted release](release.md).
 | `POST /api/terraform-runs/{namespace}/{name}/approve` | Records an exact ChangeApproval for the selected plan |
 | Read routes | Return controller conditions, plan and timeline information |
 
-The console uses a loopback API. A model-generated draft is advisory and
-requires explicit submission. Plan visualization is sanitized read-only
-evidence. Terraform execution remains a Controller responsibility.
+The Console listens on loopback and validates the request host, origin
+and write content type. Kubernetes authorization restricts the separate
+Console ServiceAccount. Its permissions exclude Secrets, Job creation,
+privileged subresources and approval changes after creation. A
+model-generated draft is advisory and requires explicit submission.
+Terraform execution remains a Controller responsibility.
 
 ## Code map
 

@@ -1,9 +1,10 @@
 # Deployment and recovery
 
 Use two supplied Kubernetes APIs. The management API stores KPCP resources
-and runs the Controller and Terraform Jobs. The target API hosts Halter
-and Valkey. The [image lock](../config/images.lock.json) records the
-released Linux amd64 digests and their source revision.
+and runs the Controller, Terraform Jobs and the Console with its Platform
+API. The target API hosts Halter and Valkey. The two image locks record
+the Linux amd64 digests and their individual source revisions.
+[Product pins](../config/product.lock.json) · [Backend pins](../config/images.lock.json)
 
 ## Install the management plane and target operator
 
@@ -19,9 +20,10 @@ kubectl --context "$TARGET" -n valkey-cluster-operator-system rollout status dep
 ```
 
 The default management deployment starts with Terraform execution disabled.
-Use the [LocalStack overlay](../config/overlays/localstack/) to enable execution
-with the published Runner. The overlay mounts the explicit target registry and
-kubeconfig.
+The product overlay enables execution with the published Runner, mounts the
+enrolled target registry and kubeconfig, and adds the Console. The
+backend-only LocalStack overlay is also available.
+[Product overlay](../config/overlays/product/) · [Backend-only overlay](../config/overlays/localstack/)
 
 Use a Retain StorageClass on the target for Valkey. For Kind with the
 local-path provisioner, apply the supplied [storage class](../config/halter/storage-kind.yaml).
@@ -66,18 +68,49 @@ kubectl --context "$MANAGEMENT" -n platform-system create configmap kpcp-artifac
   --from-literal=PCP_ARTIFACT_BUCKET="$ARTIFACT_BUCKET"
 kubectl --context "$MANAGEMENT" -n platform-system create secret generic kpcp-localstack \
   --from-literal=AWS_ACCESS_KEY_ID=000000000000 --from-literal=AWS_SECRET_ACCESS_KEY=test
-kubectl --context "$MANAGEMENT" apply --server-side -k config/overlays/localstack
-kubectl --context "$MANAGEMENT" -n platform-system rollout status deployment/platform-control-plane
 ```
 
 Use the verified emulator Pod route consistently in the backend, artifacts
 configuration, execution profile and Terraform inputs. For the AWS 6.74.0
 fixture, use a LocalStack DNS name whose account-prefixed alias also points
 to the emulator. AWS S3 Control uses that alias to manage bucket tags.
-Restrict Runner Pod egress to Kubernetes, LocalStack, Git and the required
-registry routes. The
-[manager network policy template](../config/manager/networkpolicy.yaml)
-can be adapted to those endpoints and the deployment's actual CNI.
+Restrict Runner Pod egress to the required Kubernetes, LocalStack and
+module routes. Allow the Controller to reach the enrolled target and
+the artifact route. Restrict these policies to the site's CNI, Service
+DNAT behavior and private endpoint IPs.
+[Manager network policy](../config/manager/networkpolicy.yaml)
+
+## Start the local Console
+
+The Console artifact reader uses a private IPv4 route to the same emulator
+bucket. Set `CONSOLE_ARTIFACT_ENDPOINT` to a literal RFC 1918 HTTP address
+with a port and set `CONSOLE_ARTIFACT_IP` to that same address. When the
+Controller or Runner uses the emulator's DNS name for S3 Control, keep
+that DNS route in its own configuration. The Console also needs the
+Kubernetes API Service or endpoint IP and port for reads and writes.
+Copy the egress template, replace its documentation-only addresses and
+apply it before waiting for readiness.
+[Console egress template](../config/examples/console-egress.yaml)
+
+~~~sh
+kubectl --context "$MANAGEMENT" -n platform-system create configmap kpcp-console-settings \
+  --from-literal=artifactEndpoint="$CONSOLE_ARTIFACT_ENDPOINT" \
+  --from-literal=artifactIP="$CONSOLE_ARTIFACT_IP"
+kubectl --context "$MANAGEMENT" apply --server-side -f "$CONSOLE_EGRESS_POLICY"
+kubectl --context "$MANAGEMENT" apply --server-side -k config/overlays/product
+kubectl --context "$MANAGEMENT" -n platform-system rollout status deployment/platform-control-plane
+kubectl --context "$MANAGEMENT" -n platform-system rollout status deployment/kpcp-console
+kubectl --context "$MANAGEMENT" -n platform-system port-forward \
+  --address=127.0.0.1 service/kpcp-console 8090:8090
+~~~
+
+Open [the Console](http://127.0.0.1:8090). The pod listener and the
+operator's port-forward both use loopback. The API ServiceAccount can
+write Environment intent, create exact ChangeApprovals, and manage
+Classes and templates. Give port-forward access only to a trusted
+operator. Keep this listener off Ingress, NodePort and LoadBalancer.
+Shared Console authentication and tenancy require a separate deployment
+design. [Console access and API boundaries](console.md#product-access)
 
 ## Supply an EnvironmentClass
 
@@ -121,12 +154,23 @@ kubectl --context "$MANAGEMENT" apply --server-side -f "$ENVIRONMENT_CLASS"
 kubectl --context "$MANAGEMENT" get environmentclass -o wide
 ```
 
-Create a `PlatformEnvironment` selecting the Class. To enable Valkey, set
-`spec.valkey.enabled` with the desired shard and replica counts. Choose enough
-target nodes for the per-shard host anti-affinity. Wait for the saved Plan and
-review its evidence before submitting a matched `ChangeApproval`. The
-Controller and Runner preserve the same ownership and approval workflow.
-[Architecture](architecture.md)
+In the Console, open **New environment**, select the Ready Class and
+tenant namespace, then enter a name and capacity. Enable Valkey at
+creation and choose the shards and replicas with enough eligible nodes
+for per-shard anti-affinity. Review the saved Plan and record its exact
+approval. Wait for Apply and observe the **Applications** view. Deleting
+the Environment by name uses normal application pruning followed by its
+own Destroy plan and approval.
+
+Capacity changes update the desired count. A Class can opt into passing
+that count to a Terraform module with `spec.inputs.node_count:
+"kpcp:environment-node-count"`. The pinned module must declare the
+numeric `node_count` input and the module contract must list it. Use
+a new Class version for that module revision. The example backend
+module manages one bucket. The hosted product fixture exercises an
+actual capacity-dependent S3 inventory and independently approves the
+resulting Plan. [Architecture](architecture.md) ·
+[Hosted lifecycle fixture](../e2e/product/lab.sh)
 
 ## Upgrade a Runner
 
@@ -136,6 +180,21 @@ tied to its original Runner, source bundle, provider checksums and exact
 approval. Never submit it to the new image. Close or assess uncertain
 historical mutations under their recorded identity before admitting
 new execution. Avoid editing an in-flight Stack to point at the new toolchain.
+
+## Reapply or roll back
+
+Reapply the same product overlay to converge the declaration. Restart the
+Console independently to reload settings. Its session is local to the
+browser. Kubernetes keeps the Environment, approval and run state. For a
+Console rollback, render the intended previous Console digest and reapply
+only that Deployment. Preserve the ServiceAccount, RBAC and NetworkPolicy.
+
+Before reverting a Controller, finish or reconcile pending mutations and
+review the EnvironmentClasses against its input bindings. Keep a Class with
+an active opt-in capacity binding on a compatible Controller. Preserve the
+Runner digest, provider lockfile, source closure, workspace and original
+evidence associated with every pending Plan. Use a new Plan and approval when
+changing that execution identity.
 
 ## Recovery of an uncertain deletion
 

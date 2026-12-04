@@ -36,28 +36,32 @@ flowchart LR
   current-generation readiness. Halter manages Valkey slots, replication,
   rollout and storage.
 
-## Deploy
+## Deploy the product
 
-Use `kubectl` with Kustomize and Kubernetes credentials for the management
-and target clusters. The manifests pin the Linux amd64 images by digest.
+The Linux amd64 product overlay installs the Controller and the Console
+with its Go Platform API on the management cluster. The browser and API
+share a single origin. The target cluster runs the pinned Halter operator
+and Valkey. Supply two Kubernetes contexts, an external LocalStack endpoint,
+and a target StorageClass. Follow the deployment guide to create the
+installation settings and the first EnvironmentClass.
+[Deployment guide](docs/deployment.md)
 
-```sh
-kubectl --context "$MANAGEMENT" apply --server-side -k config
+~~~sh
 kubectl --context "$TARGET" apply --server-side -k config/halter
-```
+kubectl --context "$MANAGEMENT" apply --server-side -k config/overlays/product
+kubectl --context "$MANAGEMENT" -n platform-system port-forward \
+  --address=127.0.0.1 service/kpcp-console 8090:8090
+~~~
 
-Release `0.3.4` provides the Controller, Terraform Runner and patched Halter
-for Linux amd64. The [image lock](config/images.lock.json) records all three
-digests and the build source.
-[Controller](https://github.com/miku-wwl/kube-platform-control-plane/pkgs/container/kpcp-controller) ·
-[Runner](https://github.com/miku-wwl/kube-platform-control-plane/pkgs/container/kpcp-runner) ·
-[Patched Halter](https://github.com/miku-wwl/kube-platform-control-plane/pkgs/container/kpcp-halter)
+Open [the Console](http://127.0.0.1:8090) on the machine running the
+port-forward. This deployment supports one trusted local operator. The
+port-forward uses the operator's Kubernetes credentials and the Console
+uses a dedicated ServiceAccount for its bounded Kubernetes operations.
 
-The [deployment guide](docs/deployment.md) covers external LocalStack,
-target credentials, retained storage, and the EnvironmentClass. The
-[development guide](docs/development.md) covers local checks and image releases.
-
+[Product image lock](config/product.lock.json) ·
+[Runner and Halter source lock](config/images.lock.json) ·
 [Architecture and API contracts](docs/architecture.md) ·
+[Hosted integration workflow](.github/workflows/product-integration.yml) ·
 [Release acceptance and known limitations](docs/release.md)
 
 ## Console V2
@@ -92,7 +96,7 @@ reports, original receipts, detailed evidence and historical E2E drivers
 are in [`v0.3.0-engineering-accepted`](https://github.com/miku-wwl/kube-platform-control-plane/tree/v0.3.0-engineering-accepted).
 
 `main` is the maintained product branch, with offline CI and a small,
-explicitly Guard-admitted live smoke suite. Production AWS/EKS, cloud IAM
-and cross-host storage recovery require separate validation.
+explicitly Guard-admitted live smoke suite. Shared Console access, production AWS/EKS, cloud IAM and cross-host
+storage recovery require separate validation.
 
 [License](LICENSE)

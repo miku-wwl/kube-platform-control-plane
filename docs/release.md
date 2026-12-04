@@ -23,6 +23,15 @@ focused callback rerun and completed Guard teardown.
 - [Source and build attestation with Recovery and cleanup receipts](https://github.com/miku-wwl/kube-platform-control-plane/blob/v0.3.0-engineering-accepted/docs/evidence/release-attestation.json)
 - [Historical Phase 2.5 decisions](https://github.com/miku-wwl/kube-platform-control-plane/blob/v0.3.0-engineering-accepted/docs/phase2.5/qa/PHASE25_FINAL_FREEZE.md)
 
+## Product integration
+
+The product overlay composes the Console and Go API image, an updated
+Controller with an opt-in Terraform capacity binding, and the original
+0.3.4 Runner and Halter digests. Product integration results are
+identified by their own Actions commit, digest pins and receipts.
+[Product pins](../config/product.lock.json) ·
+[Hosted integration workflow](../.github/workflows/product-integration.yml)
+
 ## Earlier container builds
 
 The [v0.3.4 source release record](https://github.com/miku-wwl/kube-platform-control-plane/blob/v0.3.4/docs/release.md)
@@ -94,6 +103,9 @@ and run.
 
 ## Known limitations
 
+- The deployed Console supports a trusted local operator via Kubernetes
+  port-forward. Shared and multi-tenant Console access require separate
+  authentication and authorization.
 - Recovery covers the tracked Terraform S3 inventory in the accepted Kind
   and LocalStack environment. Production AWS/EKS, cloud IAM and other
   provider inventories need separate validation.
