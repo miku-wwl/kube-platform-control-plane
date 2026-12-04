@@ -352,10 +352,18 @@ try {
   first.state = state(first.workspace)
   first.nativeLock = await lockSample(first.workspace,firstLocks)
   assert.equal(ownedBuckets('live').length,2)
-  await eventually('current Environment readiness', () => hasCondition(kubeEnv(primary),'Ready','True','EnvironmentReady'))
   pass('Environment browser creation, immutable plan, exact approval and actual apply')
 
   stage = 'Halter data plane'
+  await eventually('current Environment readiness', () => {
+    const live = kubeEnv(primary)
+    if (hasCondition(live,'Ready','True','EnvironmentReady')) return live
+    const set = scoped('resourcesets').find(item=>item.metadata.name===live?.status?.resourceSetRef?.name)
+    const issue = set?.status?.conditions?.find(condition=>condition.type==='Ready' &&
+      ['RuntimeTargetRejected','ApplicationStorageRejected','RuntimeObjectRejected'].includes(condition.reason))
+    if (issue) throw new Error('Target reconciliation rejected: ' + issue.reason)
+    return false
+  })
   const cluster = await eventually('current-generation Halter KPCPReady', () => {
     const owned = get(target,'valkeyclusters.cache.halter.io','-A').items.find(item => item.metadata.namespace.startsWith('valkey-'+primary+'-'))
     return hasCondition(owned,'KPCPReady','True','Converged') && owned

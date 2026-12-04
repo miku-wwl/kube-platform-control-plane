@@ -127,11 +127,13 @@ t get --raw=/readyz
 gateway=$(docker network inspect k3d-kpcp-product-management --format '{{(index .IPAM.Config 0).Gateway}}')
 mapi=$(m get svc kubernetes -o jsonpath='{.spec.clusterIP}')
 mnode=$(m get node -o jsonpath='{.items[0].status.addresses[?(@.type=="InternalIP")].address}')
+target_api=$(t get svc kubernetes -o jsonpath='{.spec.clusterIP}')
+target_server=$(docker inspect -f '{{(index .NetworkSettings.Networks "k3d-kpcp-product-target").IPAddress}}' k3d-kpcp-product-target-server-0)
 for context in "$PRODUCT_MGT" "$PRODUCT_TARGET"; do
   kubectl --context "$context" -n kube-system wait --for=create service/kube-dns configmap/coredns deployment/coredns --timeout=90s
 done
 dns=$(m -n kube-system get svc kube-dns -o jsonpath='{.spec.clusterIP}')
-for address in "$gateway" "$mapi" "$mnode" "$dns"; do private_ip "$address"; done
+for address in "$gateway" "$mapi" "$mnode" "$dns" "$target_api" "$target_server"; do private_ip "$address"; done
 
 # Image distribution uses the node's in-process client. Only Pod forwarding
 # to the disposable node's external interface is admitted to lab endpoints.
@@ -145,6 +147,10 @@ for n in k3d-kpcp-product-management-server-0 k3d-kpcp-product-target-server-0 k
   "${ns[@]}" iptables -w -N KPCP_PRODUCT_EGRESS
   if [[ "$n" == k3d-kpcp-product-management-server-0 ]]; then
     "${ns[@]}" iptables -w -A KPCP_PRODUCT_EGRESS -d "$gateway/32" -p tcp -m multiport --dports 14566,18080,16446 -j RETURN
+  else
+    # Target workers use this private API for operator and storage reconciliation.
+    "${ns[@]}" iptables -w -A KPCP_PRODUCT_EGRESS -d "$target_api/32" -p tcp --dport 443 -j RETURN
+    "${ns[@]}" iptables -w -A KPCP_PRODUCT_EGRESS -d "$target_server/32" -p tcp --dport 6443 -j RETURN
   fi
   "${ns[@]}" iptables -w -A KPCP_PRODUCT_EGRESS -j REJECT
   "${ns[@]}" iptables -w -I FORWARD 1 -o eth0 -j KPCP_PRODUCT_EGRESS
@@ -242,6 +248,10 @@ rules:
   - apiGroups: [cache.halter.io]
     resources: [valkeyclusters]
     verbs: [get, list, create, patch, update, delete]
+  - apiGroups: [storage.k8s.io]
+    resources: [storageclasses]
+    resourceNames: [kpcp-local-retain]
+    verbs: [get]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
@@ -249,7 +259,10 @@ metadata: {name: kpcp-runtime-fixture}
 roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: kpcp-runtime-fixture}
 subjects: [{kind: ServiceAccount, name: kpcp-runtime, namespace: kube-system}]
 EOF
-test "$(t auth can-i --as=system:serviceaccount:kube-system:kpcp-runtime get secrets -A || :)" = no
+target_subject=system:serviceaccount:kube-system:kpcp-runtime
+test "$(t auth can-i --as="$target_subject" get storageclass/kpcp-local-retain)" = yes
+test "$(t auth can-i --as="$target_subject" get storageclass/local-path || :)" = no
+test "$(t auth can-i --as="$target_subject" get secrets -A || :)" = no
 t -n kube-system create token kpcp-runtime --duration=1h > "$lab/target-token"
 kubectl --kubeconfig "$lab/target" config view --raw -o json |
   jq --slurpfile a "$lab/target-address" --rawfile token "$lab/target-token" '

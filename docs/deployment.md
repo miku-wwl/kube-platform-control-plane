@@ -57,6 +57,10 @@ to a private directory. Use a least-privilege kubeconfig whose selected API
 route is reachable from the management Pods. Set the registry's cluster and
 context names consistently with the EnvironmentClass and set its
 `incarnationId` to the UID of `kube-system` on the actual target API.
+The target principal needs to read that namespace, reconcile the approved
+runtime kinds, and get the selected StorageClass to verify its Retain
+policy. Check the target worker Pods' API route so Halter and the storage
+provisioner can reconcile on any eligible node.
 
 ```sh
 kubectl --context "$TARGET" get namespace kube-system -o jsonpath='{.metadata.uid}'
